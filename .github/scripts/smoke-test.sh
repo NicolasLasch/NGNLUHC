@@ -29,6 +29,7 @@ server-port=25599
 view-distance=4
 simulation-distance=4
 spawn-protection=0
+allow-flight=true
 level-name=world
 motd=ngnl smoke test
 PROPS
