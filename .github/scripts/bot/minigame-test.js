@@ -35,8 +35,9 @@ const connected = (bot) => bot.entity !== undefined && bot.kickedReason === null
 /** Extra interactions for the mini-games that need a click, a throw or a chat message. */
 async function play(type) {
   if (type === 'MENTAL_CHESS') {
-    await sleep(2000);
-    check('chess board opens', !!first.currentWindow && /Mental Chess/.test(JSON.stringify(first.currentWindow.title)));
+    const boardOpen = () => !!first.currentWindow && /Mental Chess/.test(JSON.stringify(first.currentWindow.title));
+    for (let i = 0; i < 40 && !boardOpen(); i++) await sleep(1000);
+    check('chess board opens', boardOpen());
     if (first.currentWindow) {
       await first.clickWindow(1, 0, 0);      // white pawn on a2
       await sleep(400);
