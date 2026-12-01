@@ -44,21 +44,19 @@ public class RoleCardManager implements Listener {
     private static final int PAGE_BACK = 1;
     private static final int INVENTORY_SIZE = 54;
     private static final int FLIP_SLOT = 8;
-    private static final int CLOSE_SLOT = 0;
     /** Ticks waited for the resource pack before falling back to the text card. */
     private static final long PACK_WAIT_TICKS = 100L;
 
     private final NoGameNoLife plugin;
     private final Key fontKey = Key.key("ngnl", "card");
     private final Map<RoleType, int[][]> glyphs = new EnumMap<>(RoleType.class);
+    /** Layout (columns, rows, shift characters) of each page: index 0 = front, 1 = back. */
+    private final PageLayout[] layouts = new PageLayout[2];
     private final Set<UUID> packLoaded = new HashSet<>();
     private final Set<UUID> pendingReveal = new HashSet<>();
     private final ResourcePackHost packHost;
 
-    private int gridSize = 2;
-    private int shiftCharacter;
     private int joinCharacter;
-    private int backCharacter;
     private String packUrl = "";
     private String packSha1 = "";
 
@@ -86,10 +84,9 @@ public class RoleCardManager implements Listener {
             return;
         }
         YamlConfiguration layout = YamlConfiguration.loadConfiguration(new InputStreamReader(stream));
-        gridSize = layout.getInt("grid", 2);
-        shiftCharacter = layout.getInt("left-shift-char");
         joinCharacter = layout.getInt("join-char");
-        backCharacter = layout.getInt("back-char");
+        layouts[PAGE_FRONT] = readPageLayout(layout, "front");
+        layouts[PAGE_BACK] = readPageLayout(layout, "back");
 
         ConfigurationSection roles = layout.getConfigurationSection("roles");
         if (roles == null) {
@@ -103,6 +100,19 @@ public class RoleCardManager implements Listener {
                         roles.getIntegerList(key + ".back").stream().mapToInt(Integer::intValue).toArray()});
             }
         }
+    }
+
+    /**
+     * Read the layout of one page (front or back) from glyphs.yml.
+     *
+     * @param layout Parsed glyphs.yml
+     * @param page   Page name
+     * @return Layout of the page
+     */
+    private PageLayout readPageLayout(YamlConfiguration layout, String page) {
+        String base = "pages." + page + ".";
+        return new PageLayout(layout.getInt(base + "cols", 2), layout.getInt(base + "rows", 2),
+                layout.getInt(base + "left-char"), layout.getInt(base + "back-char"));
     }
 
     /**
@@ -248,7 +258,8 @@ public class RoleCardManager implements Listener {
      */
     public void open(Player player, Role role, int page) {
         int[][] roleGlyphs = glyphs.get(role.getRoleType());
-        if (hasPack(player) && roleGlyphs != null && roleGlyphs[page].length == gridSize * gridSize) {
+        PageLayout pageLayout = layouts[page];
+        if (hasPack(player) && roleGlyphs != null && pageLayout != null && roleGlyphs[page].length == pageLayout.tileCount()) {
             openPictureCard(player, role, page, roleGlyphs[page]);
         } else {
             openTextCard(player, role);
@@ -267,33 +278,33 @@ public class RoleCardManager implements Listener {
      */
     private void openPictureCard(Player player, Role role, int page, int[] tiles) {
         CardHolder holder = new CardHolder(role.getRoleType(), page);
-        Component title = Component.text(buildTitle(tiles)).font(fontKey).color(NamedTextColor.WHITE);
+        Component title = Component.text(buildTitle(layouts[page], tiles)).font(fontKey).color(NamedTextColor.WHITE);
         Inventory inventory = Bukkit.createInventory(holder, INVENTORY_SIZE, title);
         holder.inventory = inventory;
-        inventory.setItem(CLOSE_SLOT, buildButton(Material.BARRIER, "&cFermer", "&7Rouvre ta carte avec &e/role"));
         inventory.setItem(FLIP_SLOT, buildButton(Material.BOOK,
-                page == PAGE_FRONT ? "&eVoir mes pouvoirs" : "&eVoir ma carte", "&7Clique pour tourner la carte"));
+                page == PAGE_FRONT ? "&eVoir mes pouvoirs" : "&eVoir ma carte", "&7Clique pour tourner la carte &8| &7ÉCHAP pour fermer, &e/role &7pour rouvrir"));
         player.openInventory(inventory);
     }
 
     /**
      * Build the title string: one glyph per tile, rows separated by a backwards shift.
      *
+     * @param page  Layout of the page
      * @param tiles Glyph code points (row-major)
      * @return Title text using the card font
      */
-    private String buildTitle(int[] tiles) {
+    private String buildTitle(PageLayout page, int[] tiles) {
         StringBuilder title = new StringBuilder();
-        title.appendCodePoint(shiftCharacter);
-        for (int row = 0; row < gridSize; row++) {
-            for (int column = 0; column < gridSize; column++) {
+        title.appendCodePoint(page.leftCharacter());
+        for (int row = 0; row < page.rows(); row++) {
+            for (int column = 0; column < page.cols(); column++) {
                 if (column > 0) {
                     title.appendCodePoint(joinCharacter);
                 }
-                title.appendCodePoint(tiles[row * gridSize + column]);
+                title.appendCodePoint(tiles[row * page.cols() + column]);
             }
-            if (row < gridSize - 1) {
-                title.appendCodePoint(backCharacter);
+            if (row < page.rows() - 1) {
+                title.appendCodePoint(page.backCharacter());
             }
         }
         return title.toString();
@@ -377,10 +388,12 @@ public class RoleCardManager implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        if (event.getRawSlot() == CLOSE_SLOT || (event.getRawSlot() == 22 && event.getInventory().getSize() == 27)) {
-            player.closeInventory();
-        } else if (event.getRawSlot() == FLIP_SLOT && event.getInventory().getSize() == INVENTORY_SIZE) {
+        boolean pictureCard = event.getInventory().getSize() == INVENTORY_SIZE;
+        if (pictureCard) {
+            // The picture covers the whole card area: a click anywhere turns it over (ESC closes it).
             flipPage(player, holder);
+        } else if (event.getRawSlot() == 22) {
+            player.closeInventory();
         }
     }
 
@@ -395,6 +408,20 @@ public class RoleCardManager implements Listener {
         Role role = data != null ? data.getRole() : null;
         if (role != null) {
             open(player, role, holder.page == PAGE_FRONT ? PAGE_BACK : PAGE_FRONT);
+        }
+    }
+
+    /**
+     * Geometry of a card page: tiles per row / column and the shift characters of its title.
+     *
+     * @param cols          Tiles per row
+     * @param rows          Number of rows
+     * @param leftCharacter Space glyph that centres the card
+     * @param backCharacter Space glyph that returns to the start of a row
+     */
+    private record PageLayout(int cols, int rows, int leftCharacter, int backCharacter) {
+        int tileCount() {
+            return cols * rows;
         }
     }
 

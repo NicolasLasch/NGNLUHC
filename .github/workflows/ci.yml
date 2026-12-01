@@ -62,7 +62,7 @@ jobs:
         run: |
           # Pixels can differ slightly between font versions, but the file list and glyph layout must not.
           git diff --exit-code -- src/main/resources/cards/glyphs.yml resourcepack/assets/ngnl/font/card.json resourcepack/pack.mcmeta
-          test "$(ls resourcepack/assets/ngnl/textures/font/cards | wc -l)" = "232"
+          test "$(ls resourcepack/assets/ngnl/textures/font/cards | wc -l)" = "348"
 
   smoke-test:
     name: Real Purpur server smoke test

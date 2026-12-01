@@ -73,19 +73,19 @@ flowchart LR
 
 ## 🃏 Role cards & pictures
 
-When roles are revealed, every player sees a **popup card** with a picture and the explanation of his role. It has two pages (front: portrait + objective, back: mining and finale powers), can be closed with `ESC` and reopened any time with **`/role`**.
+When roles are revealed, every player sees a **popup card** with a picture and the explanation of his role. It has two pages (front: the portrait card, back: the **"Fiche de rôle"** with the mining-phase and finale powers, durations, cooldowns and conditions). **Click the card to turn it over**, close it with `ESC` and reopen it any time with **`/role`**.
 
-![Card example](docs/images/card-example.png)
+![Card example: the powers sheet of Sora](docs/images/card-example.png)
 
 <details>
 <summary><b>How it is displayed (and what it looks like in game)</b></summary>
 
 ![Popup mock-up](docs/images/popup-mockup.png)
 
-*Mock-up: the real popup is a 6-row chest window; the `X` (close) and `>` (flip the card) buttons are the two items in the top corners.*
+*Mock-up: the real popup is a 6-row chest window with the card drawn over it. A click anywhere on the card flips it.*
 
-* The card is cut in **2×2 tiles of 256 px** (a 512 px card). The plugin opens an inventory whose **title** is made of custom font characters; the resource pack tells Minecraft that each character is one tile. No mod and no shader is needed.
-* If you prefer sharper cards: `python3 tools/generate_resourcepack.py --size 1024` (tiles of 512 px) or `--grid 4` (16 tiles).
+* The front is **2×2 tiles of 512 px** (1024×1024), the back sheet **4×2 tiles of 512 px** (2048×1024). The plugin opens an inventory whose **title** is made of custom font characters; the resource pack tells Minecraft that each character is one tile. No mod and no shader is needed.
+* **Your own artwork:** put the five character sheets in `tools/portrait_sheets/` (`sheet1.png` … `sheet5.png`, 3×2 grids, see `tools/slice_portrait_sheets.py`) or one `tools/portraits/<ROLE>.png` per role, then run `python3 tools/generate_resourcepack.py`. The texts live in `tools/cards_data.py`.
 * Players who did not load the pack get a **text card** instead (name, faction, objective, powers).
 </details>
 

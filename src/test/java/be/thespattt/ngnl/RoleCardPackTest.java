@@ -40,19 +40,35 @@ class RoleCardPackTest {
     }
 
     @Test
+    void everyCardHasMiningAndFinaleBlocks() throws IOException {
+        // Every role entry of tools/cards_data.py must describe both phases like the reference "Fiche de rôle".
+        String data = TestFiles.read("tools/cards_data.py");
+        int roles = data.split("dict\\(key=\"", -1).length - 1;
+        assertEquals(RoleType.values().length, roles);
+        assertEquals(roles, data.split("mining=\\[\\(", -1).length - 1, "every role needs mining=[(title, text), ...]");
+        assertEquals(roles, data.split("finale=\\[ability\\(", -1).length - 1, "every role needs finale=[ability(...)]");
+    }
+
+    @Test
     void glyphLayoutCoversEveryRoleWithUniqueCodePoints() throws IOException {
         YamlConfiguration layout = YamlConfiguration.loadConfiguration(TestFiles.reader("src/main/resources/cards/glyphs.yml"));
-        int grid = layout.getInt("grid");
-        assertTrue(grid >= 1);
+        ConfigurationSection pages = layout.getConfigurationSection("pages");
+        assertNotNull(pages);
         ConfigurationSection roles = layout.getConfigurationSection("roles");
         assertNotNull(roles);
 
-        Set<Integer> codePoints = new HashSet<>(List.of(layout.getInt("left-shift-char"), layout.getInt("join-char"), layout.getInt("back-char")));
-        assertEquals(3, codePoints.size(), "space characters must differ");
+        Set<Integer> codePoints = new HashSet<>();
+        assertTrue(codePoints.add(layout.getInt("join-char")));
+        for (String page : new String[]{"front", "back"}) {
+            assertTrue(pages.getInt(page + ".cols") >= 1 && pages.getInt(page + ".rows") >= 1, page + " needs cols and rows");
+            assertTrue(codePoints.add(pages.getInt(page + ".left-char")), "space characters must differ");
+            assertTrue(codePoints.add(pages.getInt(page + ".back-char")), "space characters must differ");
+        }
         for (RoleType role : RoleType.values()) {
             for (String page : new String[]{"front", "back"}) {
                 List<Integer> glyphs = roles.getIntegerList(role.name() + "." + page);
-                assertEquals(grid * grid, glyphs.size(), role + " " + page + " needs grid*grid glyphs");
+                int expected = pages.getInt(page + ".cols") * pages.getInt(page + ".rows");
+                assertEquals(expected, glyphs.size(), role + " " + page + " needs cols*rows glyphs");
                 for (int glyph : glyphs) {
                     assertTrue(glyph >= 0xE000 && glyph <= 0xF8FF, "glyphs must be private-use characters");
                     assertTrue(codePoints.add(glyph), "duplicate glyph " + Integer.toHexString(glyph));
@@ -77,7 +93,7 @@ class RoleCardPackTest {
                 assertNotNull(zip.getEntry("assets/ngnl/textures/font/cards/" + files.group(1) + ".png"),
                         "tile referenced by the font is missing: " + files.group(1));
             }
-            assertEquals(RoleType.values().length * 2 * 4, tiles, "2 pages x 4 tiles per role");
+            assertEquals(RoleType.values().length * (4 + 8), tiles, "front 2x2 + back 4x2 tiles per role");
         }
     }
 

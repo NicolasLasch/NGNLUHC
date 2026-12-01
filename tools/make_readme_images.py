@@ -1,47 +1,49 @@
 #!/usr/bin/env python3
-"""Build the pictures used by README.md from the generated card tiles (run generate_resourcepack.py first)."""
+"""Build the pictures used by README.md straight from the card renderer (tools/card_render.py)."""
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+from card_render import CREAM, Fonts, background, draw_card, front_page, sheet_page  # noqa: E402
 from cards_data import ROLES  # noqa: E402
 
-TILES = os.path.join(ROOT, "resourcepack", "assets", "ngnl", "textures", "font", "cards")
 OUT = os.path.join(ROOT, "docs", "images")
+FONTS = Fonts()
 
 
-def card(key, page):
-    """Reassemble a card from its 2x2 tiles."""
-    image = Image.new("RGB", (512, 512))
-    for row in range(2):
-        for col in range(2):
-            image.paste(Image.open(os.path.join(TILES, "%s_%d_%d%d.png" % (key.lower(), page, row, col))), (col * 256, row * 256))
-    return image
+def role_by_key(key):
+    """Role dictionary of a RoleType name."""
+    return next(role for role in ROLES if role["key"] == key)
 
 
 def gallery():
-    """Front of every role in one picture."""
-    cols, size = 6, 200
+    """Every card in one picture (same look as the reference overview)."""
+    cols, card_w, card_h, gap = 6, 210, 290, 14
     rows = (len(ROLES) + cols - 1) // cols
-    sheet = Image.new("RGB", (cols * size, rows * size), (18, 18, 28))
-    for i, role in enumerate(ROLES):
-        sheet.paste(card(role["key"], 0).resize((size - 8, size - 8), Image.LANCZOS), ((i % cols) * size + 4, (i // cols) * size + 4))
-    sheet.save(os.path.join(OUT, "cards-gallery.png"), optimize=True)
+    width, height = cols * (card_w + gap) + gap, 110 + rows * (card_h + gap) + gap
+    sheet = background(width, height)
+    draw = ImageDraw.Draw(sheet)
+    draw.text((width / 2, 56), "NO GAME NO LIFE", font=FONTS.get("serif", 64), fill=CREAM, anchor="mm")
+    base = sheet.convert("RGBA")
+    for index, role in enumerate(ROLES):
+        row, col = divmod(index, cols)
+        in_row = cols if (row + 1) * cols <= len(ROLES) else len(ROLES) - row * cols
+        x0 = gap + (cols - in_row) * (card_w + gap) // 2 + col * (card_w + gap)
+        base.alpha_composite(draw_card(role, FONTS, card_w * 2, card_h * 2).resize((card_w, card_h), Image.LANCZOS),
+                             (x0, 110 + gap + row * (card_h + gap)))
+    base.convert("RGB").save(os.path.join(OUT, "cards-gallery.png"), optimize=True)
 
 
 def example(key):
-    """Front and back of one role side by side."""
-    sheet = Image.new("RGB", (512 * 2 + 30, 512 + 20), (18, 18, 28))
-    sheet.paste(card(key, 0), (10, 10))
-    sheet.paste(card(key, 1), (512 + 20, 10))
-    sheet.save(os.path.join(OUT, "card-example.png"), optimize=True)
+    """The powers sheet of one role."""
+    sheet_page(role_by_key(key), FONTS).resize((1600, 800), Image.LANCZOS).save(os.path.join(OUT, "card-example.png"), optimize=True)
 
 
 def mockup(key):
-    """Approximate look of the popup in game: a 6-row chest GUI with the card drawn over it (GUI scale 3)."""
+    """Approximate look of the popup in game: a 6-row chest GUI with the sheet drawn over it (GUI scale 3)."""
     scale = 3
     gui = Image.new("RGB", (176 * scale, 222 * scale), (198, 198, 198))
     draw = ImageDraw.Draw(gui)
@@ -50,24 +52,23 @@ def mockup(key):
         for col in range(9):
             x, y = (7 + col * 18) * scale, (17 + row * 18) * scale
             draw.rectangle([x, y, x + 16 * scale, y + 16 * scale], fill=(139, 139, 139))
-    shown = card(key, 0).resize((200 * scale, 200 * scale), Image.LANCZOS)
+    shown = sheet_page(role_by_key(key), FONTS).resize((400 * scale, 200 * scale), Image.LANCZOS)
     canvas = Image.new("RGB", (shown.width + 40, gui.height + 40), (30, 30, 38))
     gui_x, gui_y = (canvas.width - gui.width) // 2, 20
     canvas.paste(gui, (gui_x, gui_y))
     canvas.paste(shown, (gui_x + (gui.width - shown.width) // 2, gui_y + 11 * scale))
-    font = ImageFont.load_default(18)
-    for slot, label, color in ((0, "X", (200, 60, 60)), (8, ">", (230, 200, 90))):
-        x = gui_x + (7 + (slot % 9) * 18) * scale
-        y = gui_y + (17 + (slot // 9) * 18) * scale
-        draw = ImageDraw.Draw(canvas)
-        draw.rectangle([x, y, x + 16 * scale, y + 16 * scale], fill=color, outline=(20, 20, 20), width=2)
-        draw.text((x + 8 * scale, y + 8 * scale), label, font=font, fill=(20, 20, 20), anchor="mm")
     canvas.save(os.path.join(OUT, "popup-mockup.png"), optimize=True)
+
+
+def front_example(key):
+    """The front card of one role."""
+    front_page(role_by_key(key), FONTS, 1024).resize((560, 560), Image.LANCZOS).save(os.path.join(OUT, "card-front.png"), optimize=True)
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     gallery()
     example("SORA")
+    front_example("SORA")
     mockup("SORA")
     print("Images written to", OUT)

@@ -30,7 +30,7 @@ Do this with the pack **loaded** and **declined**.
 | Accept the pack, same test | A **card with picture** opens, centered over the window: name, faction chip, portrait, objective |
 | Click the `>` button (top-right) | Card flips to the powers page; click again flips back |
 | `ESC` then `/role` | The card reopens |
-| Check alignment | Card not cut, no 1-px seam between tiles, colours not dark/tinted. **If it is shifted**, tell me the offset in pixels (it's two numbers in `tools/generate_resourcepack.py`: `BASELINE` and the left shift) |
+| Check alignment | Card not cut, no 1-px seam between tiles, colours not dark/tinted. **If it is shifted**, tell me the offset in pixels (it's a few numbers in `tools/generate_resourcepack.py`: `BASELINE`, `DISPLAY_TILE` and the left shift of each page) |
 | Check all roles | `/ngnl setrole` a few roles (Sora, Holou, Nonna, Jibril…): text fits, nothing overflows |
 
 ## 3. Game start, worlds, phases
