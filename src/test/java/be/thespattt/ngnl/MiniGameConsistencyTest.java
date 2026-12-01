@@ -49,6 +49,17 @@ class MiniGameConsistencyTest {
     }
 
     @Test
+    void timeoutMustLetEndGameNotifyTheEngine() throws IOException {
+        // endGame() returns early when isActive is already false: timeoutGame() must not clear it first,
+        // otherwise the engine never learns that the game ended and the players stay "in a mini-game" forever.
+        String base = TestFiles.read("src/main/java/be/thespattt/ngnl/minigame/MiniGameBase.java");
+        int start = base.indexOf("public void timeoutGame()");
+        String body = base.substring(start, base.indexOf("public boolean hasPlayer", start));
+        assertFalse(body.contains("isActive = false;"));
+        assertTrue(body.contains("endGame(winnerUUID)"));
+    }
+
+    @Test
     void tetoIsAnOldDeus() {
         assertEquals(FactionType.OLD_DEUS, RoleType.TETO.getFaction());
     }

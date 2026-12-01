@@ -265,7 +265,7 @@ public abstract class MiniGameBase implements Listener {
             return;
         }
 
-        isActive = false;
+        // isActive stays true here: endGame() clears it and tells the engine that the game is over
 
         // Default to the PvP winner as the mini-game winner
         UUID winnerUUID = player1WonPvP ? player1UUID : player2UUID;

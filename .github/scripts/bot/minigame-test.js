@@ -13,8 +13,10 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures.push(name);
 };
 
-const TYPES = ['SPLEEF', 'TNT_RUN', 'PARKOUR', 'BLOC_PARTY', 'SUMO', 'SPLEGG', 'FLOOR_IS_LAVA', 'DES_A_COUDRE',
+const ALL_TYPES = ['SPLEEF', 'TNT_RUN', 'PARKOUR', 'BLOC_PARTY', 'SUMO', 'SPLEGG', 'FLOOR_IS_LAVA', 'DES_A_COUDRE',
   'ANVIL_RAIN', 'WORD_CHAIN_BATTLE', 'LOGICAL_DEDUCTION', 'MENTAL_CHESS', 'MEMORY_GAME'];
+// MINIGAMES=MENTAL_CHESS,SPLEEF restricts the run (handy to debug one game)
+const TYPES = process.env.MINIGAMES ? process.env.MINIGAMES.split(',') : ALL_TYPES;
 const WORDS = { e: 'eclair', t: 'table', n: 'neige', u: 'usine', r: 'rouge' };
 
 function makeBot(username) {
@@ -82,7 +84,12 @@ async function play(type) {
   for (const type of TYPES) {
     first.chat(`/ngnl minigame ${type} NgnlBot NgnlBot2`);
     await sleep(14000);
+    const before = failures.length;
     await play(type);
+    if (failures.length > before) {
+      console.log(`--- chat of NgnlBot during ${type} ---\n` + first.chatLog.slice(-25).join('\n'));
+      console.log(`--- chat of NgnlBot2 during ${type} ---\n` + second.chatLog.slice(-10).join('\n'));
+    }
     check(`${type}: clients stay connected`, connected(first) && connected(second));
     first.chat('/ngnl minigame end NgnlBot');
     await sleep(4000);
