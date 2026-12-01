@@ -48,16 +48,20 @@ async function play(type) {
     first.setQuickBarSlot(0);
     for (let i = 0; i < 4; i++) { first.activateItem(); await sleep(400); }
   } else if (type === 'WORD_CHAIN_BATTLE') {
-    await sleep(2000);
-    const start = [...first.chatLog, ...second.chatLog].find((line) => /Mot de départ/.test(line));
+    const lines = () => [...first.chatLog, ...second.chatLog];
+    for (let i = 0; i < 45 && !lines().some((line) => /Mot de départ/.test(line)); i++) await sleep(1000);
+    await sleep(8000);   // the 5 second countdown before the first turn
+    const start = lines().find((line) => /Mot de départ/.test(line));
+    check('word chain announces a starting word', !!start);
     const last = start ? start.trim().slice(-1).toLowerCase() : 'e';
     first.chat(last + 'zqxwv');      // right letter, not a word
     second.chat(last + 'zqxwv');
-    await sleep(1500);
-    const all = [...first.chatLog, ...second.chatLog];
-    check('a made-up word is refused by the dictionary', all.some((line) => /n'existe pas dans le dictionnaire/.test(line)));
+    for (let i = 0; i < 10 && !lines().some((line) => /n'existe pas dans le dictionnaire/.test(line)); i++) await sleep(1000);
+    check('a made-up word is refused by the dictionary', lines().some((line) => /n'existe pas dans le dictionnaire/.test(line)));
     first.chat(WORDS[last] || 'eclair');
     second.chat(WORDS[last] || 'eclair');
+    await sleep(2000);
+    check('a real word is accepted', lines().some((line) => /✓|accepted|accepté|Next|Prochain/i.test(line)));
   }
 }
 
