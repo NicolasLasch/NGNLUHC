@@ -24,7 +24,7 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 // Working
-// TODO : Fix some weird obstacles and add more
+// Every obstacle section starts and ends on the base level and is fully reachable (gaps of at most 3 blocks).
 public class ParkourMiniGame extends MiniGameBase implements Listener {
     private boolean gameActive = false;
     private final Map<UUID, ItemStack[]> playerInventories = new HashMap<>();
@@ -49,10 +49,14 @@ public class ParkourMiniGame extends MiniGameBase implements Listener {
     private final List<ParkourSection> courseSections = new ArrayList<>();
 
     private static final int SIMPLE_JUMPS = 0;
-    private static final int SLIME_BOUNCE = 1;
+    private static final int STAIRS = 1;
     private static final int ICE_PATH = 2;
     private static final int FENCE_JUMPS = 3;
     private static final int LADDER_CLIMB = 4;
+    private static final int ZIGZAG = 5;
+    private static final int NARROW_BEAM = 6;
+    private static final int SECTION_TYPES = 7;
+    private static final Material PATH_BLOCK = Material.MAGENTA_STAINED_GLASS;
 
     public class ParkourSection {
         int type;
@@ -229,7 +233,7 @@ public class ParkourMiniGame extends MiniGameBase implements Listener {
 
             int obstacleType;
             do {
-                obstacleType = random.nextInt(5);
+                obstacleType = random.nextInt(SECTION_TYPES);
             } while (obstacleType == lastObstacleType);
 
             lastObstacleType = obstacleType;
@@ -320,180 +324,169 @@ public class ParkourMiniGame extends MiniGameBase implements Listener {
         }
     }
 
+    /**
+     * Build one obstacle section of a lane. Every section is linked to its neighbours by a short bridge so
+     * the course is always continuous, and every builder returns to the base level at its end.
+     *
+     * @param world   Mini-game world
+     * @param centerX Centre of the lane
+     * @param baseY   Base level of the course
+     * @param baseZ   Z of the start of the course
+     * @param section Section to build
+     */
     private void buildObstacleSection(World world, int centerX, int baseY, int baseZ, ParkourSection section) {
+        buildBridge(world, centerX, baseY, baseZ + section.startZ - 2, baseZ + section.startZ);
         switch (section.type) {
-            case SIMPLE_JUMPS:
-                buildSimpleJumps(world, centerX, baseY, baseZ, section);
-                break;
-//            case CLIMBING_WALL:
-//                buildClimbingWall(world, centerX, baseY, baseZ, section);
-//                break;
-            case SLIME_BOUNCE:
-                buildSlimeBounce(world, centerX, baseY, baseZ, section);
-                break;
-//            case LAVA_PARKOUR:
-//                buildLavaParkour(world, centerX, baseY, baseZ, section);
-//                break;
-            case ICE_PATH:
-                buildIcePath(world, centerX, baseY, baseZ, section);
-                break;
-            case FENCE_JUMPS:
-                buildFenceJumps(world, centerX, baseY, baseZ, section);
-                break;
-//            case WATER_SWIM:
-//                buildWaterSwim(world, centerX, baseY, baseZ, section);
-//                break;
-            case LADDER_CLIMB:
-                buildLadderClimb(world, centerX, baseY, baseZ, section);
-                break;
+            case SIMPLE_JUMPS -> buildSimpleJumps(world, centerX, baseY, baseZ, section);
+            case STAIRS -> buildStairs(world, centerX, baseY, baseZ, section);
+            case ICE_PATH -> buildIcePath(world, centerX, baseY, baseZ, section);
+            case FENCE_JUMPS -> buildFenceJumps(world, centerX, baseY, baseZ, section);
+            case LADDER_CLIMB -> buildLadderClimb(world, centerX, baseY, baseZ, section);
+            case ZIGZAG -> buildZigzag(world, centerX, baseY, baseZ, section);
+            default -> buildNarrowBeam(world, centerX, baseY, baseZ, section);
+        }
+        buildBridge(world, centerX, baseY, baseZ + section.endZ - 1, baseZ + section.endZ + 2);
+    }
+
+    /**
+     * Straight line of path blocks between two Z coordinates (inclusive).
+     */
+    private void buildBridge(World world, int centerX, int y, int fromZ, int toZ) {
+        for (int z = fromZ; z <= toZ; z++) {
+            world.getBlockAt(centerX, y, z).setType(PATH_BLOCK);
         }
     }
 
+    /**
+     * Isolated blocks with gaps of 1 to 3 blocks; the lateral shift stays small so every jump is possible,
+     * and a block one level higher is only used after a short gap.
+     */
     private void buildSimpleJumps(World world, int centerX, int y, int baseZ, ParkourSection section) {
         Random random = new Random();
-        int[] xOffsets = {-1, 0, 1};
-
-        int currentZ = section.startZ + 1; // Start at Z+1 to avoid checkpoint conflicts
-        int lastXOffset = 0; // Track last X position to prevent adjacent blocks
-
-        // Place starting block
-        world.getBlockAt(centerX, y, baseZ + currentZ).setType(Material.MAGENTA_STAINED_GLASS);
-
-        while (currentZ < section.endZ - 2) { // -2 to ensure space for gaps
-            int jumpGap = 1 + random.nextInt(4); // 1-4 block gaps
-            currentZ += jumpGap + 1;
-
-            if (currentZ >= section.endZ - 1) {
-                currentZ = section.endZ - 1;
-            }
-
-            // Choose X offset that's different from last position (no adjacent blocks)
-            int xOffset;
-            do {
-                xOffset = xOffsets[random.nextInt(xOffsets.length)];
-            } while (xOffset == lastXOffset && jumpGap == 1); // Only avoid if it's a 1-block gap
-
-            world.getBlockAt(centerX + xOffset, y, baseZ + currentZ).setType(Material.MAGENTA_STAINED_GLASS);
-            lastXOffset = xOffset;
-
-            // Height variation (less frequent to avoid adjacency issues)
-            if (random.nextInt(6) == 0 && currentZ < section.endZ - 3) {
-                int heightVariation = random.nextBoolean() ? 1 : -1;
-                currentZ += 2; // Ensure gap
-                int newXOffset = xOffsets[random.nextInt(xOffsets.length)];
-                world.getBlockAt(centerX + newXOffset, y + heightVariation, baseZ + currentZ).setType(Material.MAGENTA_STAINED_GLASS);
-                lastXOffset = newXOffset;
+        int z = section.startZ;
+        int x = 0;
+        while (z < section.endZ - 4) {
+            int gap = 1 + random.nextInt(3);
+            int shift = gap >= 3 ? 0 : random.nextInt(3) - 1;
+            int rise = (gap <= 2 && random.nextInt(5) == 0) ? 1 : 0;
+            z += gap + 1;
+            x = Math.max(-1, Math.min(1, x + shift));
+            world.getBlockAt(centerX + x, y + rise, baseZ + z).setType(PATH_BLOCK);
+            if (rise == 1) {
+                // step back down next to the raised block so the next jump starts from the base level again
+                world.getBlockAt(centerX + x, y + rise, baseZ + z + 1).setType(PATH_BLOCK);
+                world.getBlockAt(centerX + x, y, baseZ + z + 2).setType(PATH_BLOCK);
+                z += 2;
             }
         }
-
-        // End block
-        world.getBlockAt(centerX, y, baseZ + section.endZ - 1).setType(Material.MAGENTA_STAINED_GLASS);
+        buildBridge(world, centerX + x, y, baseZ + z, baseZ + z + 1);
+        shiftBackToCentre(world, centerX, y, baseZ + z + 1, x);
     }
 
-    private void buildSlimeBounce(World world, int centerX, int y, int baseZ, ParkourSection section) {
-        // Build 5-block high pillar at start with ladder
-        for (int yOffset = 0; yOffset <= 5; yOffset++) {
-            world.getBlockAt(centerX, y + yOffset, baseZ + section.startZ).setType(Material.MAGENTA_STAINED_GLASS);
-
-            // Add ladder on the side
-            if (yOffset > 0) {
-                Block ladderBlock = world.getBlockAt(centerX + 1, y + yOffset, baseZ + section.startZ);
-                ladderBlock.setType(Material.LADDER);
-                org.bukkit.block.data.Directional ladderData = (org.bukkit.block.data.Directional) ladderBlock.getBlockData();
-                ladderData.setFacing(BlockFace.EAST);
-                ladderBlock.setBlockData(ladderData);
-            }
+    /**
+     * Link the lateral position of a lane back to its centre with blocks laid along X.
+     */
+    private void shiftBackToCentre(World world, int centerX, int y, int z, int x) {
+        for (int step = x; step != 0; step -= Integer.signum(step)) {
+            world.getBlockAt(centerX + step, y, z).setType(PATH_BLOCK);
         }
-
-        world.getBlockAt(centerX, y, baseZ + section.startZ + 2).setType(Material.SLIME_BLOCK);
-
-        world.getBlockAt(centerX, y, baseZ + section.endZ - 1).setType(Material.MAGENTA_STAINED_GLASS);
+        world.getBlockAt(centerX, y, z).setType(PATH_BLOCK);
     }
 
+    /**
+     * A staircase up (one block every two blocks of length) and back down to the base level.
+     */
+    private void buildStairs(World world, int centerX, int y, int baseZ, ParkourSection section) {
+        int length = section.endZ - section.startZ;
+        int steps = Math.max(2, Math.min(4, length / 4));
+        int z = section.startZ;
+        for (int i = 1; i <= steps; i++) {
+            z += 2;
+            buildBridge(world, centerX, y + i, baseZ + z, baseZ + z + 1);
+            z += 1;
+        }
+        z += 2;
+        for (int i = steps - 1; i >= 0; i--) {
+            buildBridge(world, centerX, y + i, baseZ + z, baseZ + z + 1);
+            z += 2;
+        }
+    }
+
+    /**
+     * A slippery strip of blue ice, three blocks wide, with glass walls on both sides.
+     */
     private void buildIcePath(World world, int centerX, int y, int baseZ, ParkourSection section) {
         for (int z = section.startZ; z < section.endZ; z++) {
-            world.getBlockAt(centerX, y, baseZ + z).setType(Material.BLUE_ICE);
-            world.getBlockAt(centerX, y + 3, baseZ + z).setType(Material.MAGENTA_STAINED_GLASS);
+            for (int x = -1; x <= 1; x++) {
+                world.getBlockAt(centerX + x, y, baseZ + z).setType(Material.BLUE_ICE);
+            }
+            world.getBlockAt(centerX - 2, y + 1, baseZ + z).setType(Material.GLASS);
+            world.getBlockAt(centerX + 2, y + 1, baseZ + z).setType(Material.GLASS);
         }
     }
 
+    /**
+     * A solid floor with fences across the lane every four blocks: jump over each of them.
+     */
     private void buildFenceJumps(World world, int centerX, int y, int baseZ, ParkourSection section) {
-        world.getBlockAt(centerX, y + 1, baseZ + section.startZ).setType(Material.MAGENTA_STAINED_GLASS);
         for (int z = section.startZ; z < section.endZ; z++) {
-            if ((z - section.startZ) % 3 == 0 && z > section.startZ) {
-                world.getBlockAt(centerX, y + 1, baseZ + z).setType(Material.OAK_FENCE);
+            for (int x = -1; x <= 1; x++) {
+                world.getBlockAt(centerX + x, y, baseZ + z).setType(Material.SMOOTH_STONE);
+            }
+            if ((z - section.startZ) % 4 == 3) {
+                for (int x = -1; x <= 1; x++) {
+                    world.getBlockAt(centerX + x, y + 1, baseZ + z).setType(Material.OAK_FENCE);
+                }
             }
         }
     }
 
+    /**
+     * A tower with a ladder, a short platform on top and a staircase down to the base level.
+     */
     private void buildLadderClimb(World world, int centerX, int y, int baseZ, ParkourSection section) {
-        int wallZ = section.startZ + 1;
-
-        // Build ladder wall
-        for (int yOffset = 0; yOffset <= 6; yOffset++) {
-            world.getBlockAt(centerX, y + yOffset, baseZ + wallZ).setType(Material.MAGENTA_STAINED_GLASS);
-
-            if (yOffset > 0) {
-                Block ladderBlock = world.getBlockAt(centerX + 1, y + yOffset, baseZ + wallZ);
-                ladderBlock.setType(Material.LADDER);
-                org.bukkit.block.data.Directional ladderData = (org.bukkit.block.data.Directional) ladderBlock.getBlockData();
-                ladderData.setFacing(BlockFace.EAST);
-                ladderBlock.setBlockData(ladderData);
+        int towerZ = section.startZ + 2;
+        int height = 4;
+        for (int dy = 0; dy <= height; dy++) {
+            world.getBlockAt(centerX, y + dy, baseZ + towerZ).setType(PATH_BLOCK);
+            if (dy > 0) {
+                Block ladder = world.getBlockAt(centerX, y + dy, baseZ + towerZ - 1);
+                ladder.setType(Material.LADDER, false);
+                org.bukkit.block.data.Directional data = (org.bukkit.block.data.Directional) ladder.getBlockData();
+                data.setFacing(BlockFace.NORTH);   // the ladder leans on the tower, which is to its south
+                ladder.setBlockData(data, false);
             }
         }
-
-        // Add jump down at the end (3-4 blocks forward, back to ground level)
-        world.getBlockAt(centerX, y, baseZ + section.endZ - 1).setType(Material.MAGENTA_STAINED_GLASS);
+        world.getBlockAt(centerX, y, baseZ + towerZ - 1).setType(PATH_BLOCK);
+        buildBridge(world, centerX, y + height, baseZ + towerZ, baseZ + towerZ + 1);
+        int z = towerZ + 2;
+        for (int dy = height - 1; dy >= 0 && z < section.endZ + 3; dy--) {
+            buildBridge(world, centerX, y + dy, baseZ + z, baseZ + z);
+            z += 1;
+        }
+        buildBridge(world, centerX, y, baseZ + z, baseZ + section.endZ - 1);
     }
 
-    private void buildClimbingWall(World world, int centerX, int y, int baseZ, ParkourSection section) {
-        int wallZ = section.startZ + 2;
-
-        for (int yOffset = 0; yOffset <= 5; yOffset++) {
-            world.getBlockAt(centerX, y + yOffset, baseZ + wallZ).setType(Material.MAGENTA_STAINED_GLASS);
+    /**
+     * Blocks that alternate left and right of the lane with a gap of one or two blocks.
+     */
+    private void buildZigzag(World world, int centerX, int y, int baseZ, ParkourSection section) {
+        int side = 1;
+        for (int z = section.startZ + 1; z < section.endZ - 2; z += 2) {
+            world.getBlockAt(centerX + side, y, baseZ + z).setType(PATH_BLOCK);
+            world.getBlockAt(centerX, y, baseZ + z + 1).setType(Material.AIR);
+            side = -side;
         }
-
-        Random random = new Random();
-        for (int i = 0; i < 8; i++) {
-            int wallY = y + 1 + random.nextInt(4);
-            Block buttonBlock = world.getBlockAt(centerX, wallY, baseZ + wallZ);
-            buttonBlock.setType(Material.STONE_BUTTON);
-        }
-
-        world.getBlockAt(centerX, y + 5, baseZ + section.endZ - 1).setType(Material.MAGENTA_STAINED_GLASS);
+        shiftBackToCentre(world, centerX, y, baseZ + section.endZ - 1, 1);
     }
 
-
-    private void buildLavaParkour(World world, int centerX, int y, int baseZ, ParkourSection section) {
-        for (int x = centerX - 2; x <= centerX + 2; x++) {
-            for (int z = section.startZ; z < section.endZ; z++) {
-                if (x == centerX - 2 || x == centerX + 2) {
-                    world.getBlockAt(x, y - 1, baseZ + z).setType(Material.OBSIDIAN);
-                } else {
-                    world.getBlockAt(x, y - 1, baseZ + z).setType(Material.LAVA);
-                }
-            }
-        }
-
-        Random random = new Random();
-        for (int z = section.startZ; z < section.endZ; z += 3) {
-            int xOffset = random.nextInt(3) - 1;
-            world.getBlockAt(centerX + xOffset, y, baseZ + z).setType(Material.NETHERRACK);
-        }
-    }
-
-    private void buildWaterSwim(World world, int centerX, int y, int baseZ, ParkourSection section) {
+    /**
+     * A one-block-wide beam of half slabs with a few missing blocks to jump over.
+     */
+    private void buildNarrowBeam(World world, int centerX, int y, int baseZ, ParkourSection section) {
         for (int z = section.startZ; z < section.endZ; z++) {
-            for (int x = centerX - 1; x <= centerX + 1; x++) {
-                if (x == centerX - 1 || x == centerX + 1) {
-                    world.getBlockAt(x, y - 1, baseZ + z).setType(Material.PRISMARINE);
-                    world.getBlockAt(x, y, baseZ + z).setType(Material.PRISMARINE_WALL);
-                } else {
-                    world.getBlockAt(x, y - 1, baseZ + z).setType(Material.PRISMARINE);
-                    world.getBlockAt(x, y, baseZ + z).setType(Material.WATER);
-                    world.getBlockAt(x, y + 1, baseZ + z).setType(Material.WATER);
-                }
-            }
+            boolean hole = (z - section.startZ) % 6 == 5;
+            world.getBlockAt(centerX, y, baseZ + z).setType(hole ? Material.AIR : Material.STONE_BRICK_SLAB);
         }
     }
 

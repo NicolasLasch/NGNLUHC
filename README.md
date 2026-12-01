@@ -157,7 +157,8 @@ Change a value with `/ngnladmin config <name> <value>`, in `config.yml`, or with
 
 | Command | Who | Description |
 | --- | --- | --- |
-| `/ngnl start` · `stop` · `info` · `roles` · `forcearena` · `setrole <player> <role>` · `reload` · `settings …` | OP | Game administration |
+| `/ngnl start` · `stop` · `info` · `roles` · `forcearena` · `setrole <player> <role>` · `reload` · `settings` (opens the config menu) · `settings <name> <value>` | OP | Game administration |
+| `/ngnl minigame <TYPE> <p1> <p2>` · `/ngnl minigame end <player>` | OP | **Try any mini-game** with two players (test mode: no hearts lost, no reward) |
 | `/ngnladmin` (`/ngadmin`) `start\|end\|startarena\|config …` | OP | Alternative admin command |
 | `/ngnlconfig` | OP | Configuration GUI |
 | `/role` (`/r`) | all | Reopen your **role card** |
@@ -172,85 +173,92 @@ Change a value with `/ngnladmin config <name> <value>`, in `config.yml`, or with
 
 ## 🎭 Roles
 
-29 roles in 7 factions — 8 duos and 13 solos. Solos may team up with `/alliance`. The text below is exactly what is written on the cards (French).
+29 roles in 7 factions — 8 duos and 13 solos. *Teto* is an **Old Deus** (the design document lists him in two factions; the Suniaster rule and the artwork make him a god). Solos may team up with `/alliance`. The text below is exactly what is written on the cards (French).
+
+<!-- roles:start -->
 
 <details>
 <summary><b>🔴 Imanity</b> — 7 rôles · avantage : `/shop` : objets spéciaux contre émeraudes / or</summary>
 
-#### Sora (duo avec **Shiro**)
+#### Sora (duo avec Shiro)
 *Gagner avec Shiro.*
 
 **Minage**
-- Au lancement d'un mini-jeu, 30 s pour demander à Shiro d'y aller à ta place (/substitute).
-- Tu connais l'identité et la position de Shiro dès le début.
+- **Relais de Shiro** : Au lancement d'un mini-jeu, tu as 30 secondes pour demander à Shiro de jouer à ta place.
+- **Identité et position** : Tu connais l'identité et la position de Shiro dès le début de la partie.
 
 **Finale**
-- Couronne : 5 clones autour de toi pendant 10 s (toutes les 20 min).
-- Proche de Shiro (30 blocs) : Résistance + Vitesse. Plus loin : Faiblesse.
+- **Couronne** : Fais apparaître 5 clones autour de toi. *(durée 10 s, recharge 20 min)*
+- *Distance avec shiro* — À 30 blocs ou moins : Résistance + Vitesse
+- *Distance avec shiro* — À plus de 30 blocs : Faiblesse
 
-#### Shiro (duo avec **Sora**)
+#### Shiro (duo avec Sora)
 *Gagner avec Sora.*
 
 **Minage**
-- Au lancement d'un mini-jeu, tu peux donner un bonus à Sora (2 fois par partie, /bonus).
-- Tu connais l'identité et la position de Sora dès le début.
+- **Bonus pour Sora** : Au lancement d'un mini-jeu, tu peux donner un bonus à Sora (2 fois par partie).
+- **Identité et position** : Tu connais l'identité et la position de Sora dès le début de la partie.
 
 **Finale**
-- Couronne : 5 clones autour de toi pendant 10 s (toutes les 20 min).
-- Proche de Sora (30 blocs) : Résistance + Vitesse. Plus loin : Faiblesse.
+- **Couronne** : Fais apparaître 5 clones autour de toi. *(durée 10 s, recharge 20 min)*
+- *Distance avec sora* — À 30 blocs ou moins : Résistance + Vitesse
+- *Distance avec sora* — À plus de 30 blocs : Faiblesse
 
-#### Stéphanie Dola (duo avec **Makoto**)
+#### Stéphanie Dola (duo avec Makoto)
 *Gagner avec Makoto.*
 
 **Minage**
-- Une fois par partie, tu choisis le mini-jeu (si tu as gagné le PvP).
-- Vitesse I pendant Parkour et The Floor Is Lava.
+- **Choix du mini-jeu** : 1 fois par partie, tu choisis le mini-jeu que tu joues (uniquement si tu as gagné le PvP).
+- **Vitesse I** : Tu as l'effet Vitesse I pendant les mini-jeux Parkour et The Floor Is Lava.
 
 **Finale**
-- Love Gun : touche un joueur pour le mettre à 6 cœurs pendant 30 s (toutes les 10 min).
+- **Love Gun** : Touche un joueur avec le Love Gun pour le mettre à 6 cœurs. *(durée 30 s, recharge 10 min)*
 
-#### Makoto Dola (duo avec **Stéphanie**)
+#### Makoto Dola (duo avec Stéphanie)
 *Gagner avec Stéphanie.*
 
 **Minage**
-- Une fois par partie, tu peux annuler une défaite de mini-jeu (/duo cancel).
-- Aucun effet pendant les mini-jeux.
+- **Défaite annulée** : 1 fois par partie, tu peux annuler une défaite en mini-jeu.
+- **Aucun effet** : Tu ne possèdes aucun effet pendant les mini-jeux.
 
 **Finale**
-- Si Stéphanie meurt, tu t'allies automatiquement avec le joueur qui a gagné le plus de mini-jeux.
+- **Alliance automatique** : Si Stéphanie meurt, tu es automatiquement allié avec le joueur qui a gagné le plus de mini-jeux.
 
-#### Riku Dola (duo avec **Schwi**)
+#### Riku Dola (duo avec Schwi)
 *Gagner avec Schwi.*
 
 **Minage**
-- Chaque mini-jeu gagné te donne 1 cœur en plus.
-- Si tu survis 5 min après la mort de Schwi, elle revient à tes côtés (vous perdez 3 cœurs chacun).
+- **Cœur bonus** : Chaque mini-jeu gagné te rapporte 1 cœur en plus.
+- **Retour de Schwi** : Si tu survis 5 minutes après la mort de Schwi, elle réapparaît à côté de toi : vous perdez 3 cœurs chacun.
 
 **Finale**
-- Si Schwi est sous 3 cœurs : Force II pendant 30 s.
-- /heal : donne 2 PV à Schwi (illimité).
+- **Rage de Riku** : Si Schwi est à moins de 3 cœurs, tu obtiens Force II. *(durée 30 s)*
+- **/heal** : Donne 2 de tes PV à Schwi. Utilisation illimitée.
 
 #### Corone Dola (solo)
-*Gagner seule ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu connais l'identité de Riku.
-- Régénération automatique.
+- **Identité de Riku** : Tu connais l'identité de Riku dès le début de la partie.
+- **Régénération** : Aucun avantage en mini-jeu, mais tu as la régénération automatique durant cette phase.
 
 **Finale**
-- Tu vois 179 Ghost même invisible.
-- Si Ivan meurt, Nonna peut te rejoindre : Vitesse I pour vous deux.
+- **Œil de Corone** : Tu vois 179 Ghost même s'il est invisible.
+- *Si ivan meurt* — Nonna peut te rejoindre : Vitesse I pour vous deux
+- *Si ivan meurt* — Si tu es en alliance : Mieux vaut trahir ton ennemi
 
 #### Einzig (solo)
-*Gagner seul ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu connais l'identité de Sora.
+- **Identité de Sora** : Au début de la partie, tu connais l'identité de Sora.
+- **Aucun avantage** : Tu ne disposes d'aucun avantage durant les mini-jeux.
 
 **Finale**
-- Deux vies : d'abord un homme faible (Faiblesse II, 10 cœurs),
-- puis Force et 8 cœurs après ta première mort.
-- Si tu tues Riku, tu rejoins le camp de Sora.
+- **Deux vies** : Tu possèdes deux vies lors de la finale.
+- *Tes deux vies* — 1re vie : homme faible : Faiblesse II et 10 cœurs
+- *Tes deux vies* — 2e vie : après ta mort : Force et 8 cœurs
+- *Si tu tues riku dola* — Tu rejoins le camp de sora
 
 </details>
 
@@ -258,154 +266,154 @@ Change a value with `/ngnladmin config <name> <value>`, in `config.yml`, or with
 <summary><b>🟣 Flügel</b> — 2 rôles · avantage : Bibliothèque cachée (table d'enchantement) utilisable 1 fois par partie</summary>
 
 #### Jibril (solo)
-*Gagner seule ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Aucun avantage en mini-jeu.
-- Régénération automatique.
+- **Régénération** : Tu as la régénération automatique durant cette phase.
+- **Aucun avantage** : Tu ne disposes d'aucun avantage durant les mini-jeux.
 
 **Finale**
-- Livre des 18 ailes : une catastrophe aléatoire (nucléaire, lave, cratère, zone radioactive).
-- Tu ne subis aucun dégât de tes catastrophes (toutes les 20 min).
+- **Livre des 18 ailes** : Déclenche une catastrophe aléatoire : explosion nucléaire, cascade de lave, cratère ou zone radioactive. Tu ne subis aucun dégât de tes catastrophes. *(recharge 20 min)*
 
 #### Azriel (solo)
-*Gagner seule ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu détectes les mouvements des Flügel dans un rayon de 50 blocs.
-- Une fois par épisode, tu copies temporairement le pouvoir d'un Flügel proche.
+- **Détection des Flügel** : Tu détectes les mouvements des Flügel dans un rayon de 50 blocs.
+- **Copie** : 1 fois par épisode, tu copies temporairement une capacité d'un autre Flügel.
 
 **Finale**
-- Zone anti-vol : le vol est désactivé 30 s autour de toi (toutes les 20 min).
+- **Zone anti-vol** : Crée une zone où le vol est désactivé. *(durée 30 s, recharge 20 min)*
 
 </details>
 
 <details>
 <summary><b>🟠 Werebeasts</b> — 3 rôles · avantage : Flèche de détection anonyme (40 blocs)</summary>
 
-#### Izuna Hatsuse (duo avec **Ino**)
+#### Izuna Hatsuse (duo avec Ino)
 *Gagner avec Ino.*
 
 **Minage**
-- Tu aveugles ton adversaire pendant le Bloc Party.
+- **Cécité** : Tu infliges l'effet Cécité à ton adversaire pendant le mini-jeu Bloc Party.
 
 **Finale**
-- Vitesse II et une flèche qui te guide vers Ino.
-- Si Ino meurt : couronne de 5 clones (10 s, toutes les 20 min)
-- et tu peux rejoindre Miko (Faiblesse II pendant 5 min).
+- **Vitesse II** : Tu as l'effet Vitesse II ainsi qu'une flèche qui te guide vers Ino.
+- *Si ino meurt* — Couronne : 5 clones : 10 s, rechargée toutes les 20 min
+- *Si ino meurt* — Rejoindre miko : 5 min de Faiblesse II (tu ne peux plus te battre)
 
-#### Ino Hatsuse (duo avec **Izuna**)
+#### Ino Hatsuse (duo avec Izuna)
 *Gagner avec Izuna.*
 
 **Minage**
-- Tu ralentis ton adversaire pendant TNT Run et Splegg.
+- **Ralentissement** : Tu infliges l'effet Lenteur à ton adversaire pendant les mini-jeux TNT Run et Splegg.
 
 **Finale**
-- Bouclier Hatsuse : Izuna est invincible, invisible et ne peut pas frapper pendant 30 s (toutes les 20 min).
-- Si Izuna meurt : Force II 10 s pour tuer son meurtrier, sinon tu meurs avec elle.
+- **Bouclier Hatsuse** : Protège Izuna : elle est invincible, invisible et incapable de frapper. *(durée 30 s, recharge 20 min)*
+- *Si izuna meurt* — 10 secondes de force ii : Tue son meurtrier : elle réapparaît
+- *Si izuna meurt* — Si tu échoues : Tu meurs avec elle
 
 #### Plum (solo)
-*Gagner seule ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu vois les contours des joueurs dans le noir.
-- 3 dispositifs d'écoute qui enregistrent les conversations (20 % de risque d'être repérés à 5 blocs).
+- **Dhampir** : Tu prospères dans l'obscurité et vois le contour des joueurs dans le noir.
+- **Dispositifs d'écoute** : Jusqu'à 3 dispositifs enregistrent les conversations proches. 20 % de risque d'être repéré à moins de 5 blocs.
 
 **Finale**
-- Sort de cécité : aveugle les ennemis proches (toutes les 15 min).
+- **Sort de cécité** : Jette un sort de cécité temporaire sur tes ennemis. *(recharge 15 min)*
 
 </details>
 
 <details>
 <summary><b>🔵 Ex-Machina</b> — 3 rôles · avantage : +1 drop sur les minerais</summary>
 
-#### Schwi Dola (duo avec **Riku**)
+#### Schwi Dola (duo avec Riku)
 *Gagner avec Riku.*
 
 **Minage**
-- Vitesse et Saut amélioré dans TOUS les mini-jeux.
-- Si Riku meurt, tu meurs de tristesse.
+- **Agilité** : Tu as Vitesse et Saut amélioré dans TOUS les modes de jeu.
+- **Tristesse** : Si Riku meurt, tu meurs également de tristesse.
 
 **Finale**
-- Force (réduite) et une Alliance : les ennemis à moins de 30 blocs brillent (toutes les 10 min).
+- **Force réduite** : Tu as l'effet Force (nerf) pendant toute la finale.
+- **Alliance** : Révèle tous les ennemis à moins de 30 blocs grâce à l'effet Glowing. *(recharge 10 min)*
 
-#### Shi (duo avec **Kū**)
+#### Shi (duo avec Kū)
 *Gagner avec Kū.*
 
 **Minage**
-- Ta santé est partagée avec Kū : il faut vous éliminer tous les deux.
-- Tu analyses les mini-jeux passés de ton adversaire.
+- **Santé partagée** : Tu partages ta santé avec Kū, mais vous devez tous deux être éliminés pour perdre.
+- **Analyse** : Tu analyses les mini-jeux passés pour obtenir un avantage.
 
 **Finale**
-- Noyau de sécurité : zone où aucun dégât ne peut être infligé (toutes les 20 min).
+- **Zone de sécurité** : Crée une zone temporaire où aucun dégât ne peut être infligé. *(recharge 20 min)*
 
-#### Kū (duo avec **Shi**)
+#### Kū (duo avec Shi)
 *Gagner avec Shi.*
 
 **Minage**
-- Ta santé est partagée avec Shi.
-- Ton scanner détecte les porteurs d'objets spéciaux à 30 blocs.
+- **Santé partagée** : Tu partages ta santé avec Shi, mais vous devez tous deux être éliminés pour perdre.
+- **Scanner** : Tu détectes les objets spéciaux dans un rayon de 30 blocs.
 
 **Finale**
-- Impulsion de réparation : répare tout l'équipement de Shi (toutes les 20 min).
+- **Réparation** : Répare instantanément tout l'équipement de ton allié. *(recharge 20 min)*
 
 </details>
 
 <details>
 <summary><b>🟢 Elves</b> — 5 rôles · avantage : +1 niveau sur les enchantements</summary>
 
-#### Kurami Zell (duo avec **Feel**)
+#### Kurami Zell (duo avec Feel)
 *Gagner avec Feel.*
 
 **Minage**
-- Une fois par partie, lie un mini-jeu à Feel : en cas de défaite, vous tombez tous deux à 5 cœurs.
-- Deux vies au Dés à coudre et au Bloc Party.
+- **Mini-jeu à deux** : 1 fois par partie, tu joues un mini-jeu avec Feel. En cas de défaite, vous tombez tous deux à 5 cœurs.
+- **Deux morts** : Tu disposes de deux morts possibles pendant le Dés à coudre et le Bloc Party.
 
 **Finale**
-- Oracle Card : échange la place de 2 joueurs hors combat (toutes les 20 min).
-- 20 % de risque d'être téléportée à la place de l'un d'eux.
+- **Oracle Card** : Téléporte 2 joueurs l'un à l'autre s'ils ne sont pas en combat. *(recharge 20 min)*
+- *Attention* — 20 % de risque : D'être téléportée à la place de l'un d'eux
 
-#### Feel Nilvalen (duo avec **Kurami**)
+#### Feel Nilvalen (duo avec Kurami)
 *Gagner avec Kurami.*
 
 **Minage**
-- Une fois par partie, lie un mini-jeu à Kurami : en cas de défaite, vous tombez tous deux à 5 cœurs.
-- Deux vies à Anvil Rain et The Floor Is Lava.
+- **Mini-jeu à deux** : 1 fois par partie, tu joues un mini-jeu avec Kurami. En cas de défaite, vous tombez tous deux à 5 cœurs.
+- **Deux morts** : Tu disposes de deux morts possibles pendant l'Anvil Rain et The Floor Is Lava.
 
 **Finale**
-- Oracle Card : téléporte-toi auprès de Kurami, invisible 30 s (toutes les 20 min).
+- **Oracle Card** : Téléporte-toi auprès de Kurami, invisible. *(durée 30 s, recharge 20 min)*
 
-#### Fiel (duo avec **Chlammy**)
+#### Fiel (duo avec Chlammy)
 *Gagner avec Chlammy.*
 
 **Minage**
-- Une fois par épisode, crée une illusion de toi et échange ta place avec elle (1 fois par partie).
-- Tu connais l'identité et la position de Chlammy.
+- **Illusions** : 1 fois par épisode, tu crées une illusion pour induire tes ennemis en erreur.
+- **Identité et position** : Tu connais l'identité et la position de Chlammy dès le début de la partie.
 
 **Finale**
-- Masque d'illusion : prends l'apparence d'un autre joueur pendant 30 s (toutes les 15 min).
+- **Déguisement** : Prends temporairement l'apparence d'un autre joueur. *(durée 30 s, recharge 15 min)*
 
-#### Chlammy (duo avec **Fiel**)
+#### Chlammy (duo avec Fiel)
 *Gagner avec Fiel.*
 
 **Minage**
-- Une fois par épisode, lis l'esprit d'un joueur pour connaître son inventaire.
-- Tu connais l'identité et la position de Fiel.
+- **Lecture d'esprit** : 1 fois par épisode, tu lis l'esprit d'un joueur pour connaître son inventaire.
+- **Identité et position** : Tu connais l'identité et la position de Fiel dès le début de la partie.
 
 **Finale**
-- Orbe de prédiction : ralentit un adversaire proche pendant 20 s (toutes les 15 min).
+- **Anticipation** : Anticipe les mouvements d'un adversaire et lui inflige Lenteur. *(durée 20 s, recharge 15 min)*
 
 #### Think Nirvalen (solo)
-*Gagner seul (aucune alliance).*
+*Gagner en solo, sans alliance.*
 
 **Minage**
-- Tu connais la position de l'Aka Si Anse.
-- Chaque kill te rapporte 1 cœur supplémentaire.
+- **Aka Si Anse** : Au début de la partie, tu connais la position de l'Aka Si Anse.
+- **Cœur par kill** : Chaque kill te rapporte 1 cœur supplémentaire.
 
 **Finale**
-- /rite 1 : invisible et vol pendant 2 min (prend fin au premier dégât).
-- /rite 2 : Lévitation sur un joueur pendant 5 s.
-- Une seule utilisation par rite.
+- **Rite de rupture · /rite 1** : Tu deviens invisible et tu voles. Fin au premier dégât donné ou reçu : pas de résistance à la chute ! *(durée 2 min, usage 1 fois)*
+- **Rite de lévitation · /rite 2** : Lévitation 20 sur un joueur. Parfait pour prendre la fuite. *(durée 5 s, usage 1 fois)*
 
 </details>
 
@@ -413,115 +421,131 @@ Change a value with `/ngnladmin config <name> <value>`, in `config.yml`, or with
 <summary><b>🟤 Old Deus</b> — 5 rôles · avantage : −30 % de dégâts PvE / environnement</summary>
 
 #### Artosh (solo)
-*Gagner seul ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu apprends qui est Schwi (40 % de chance d'info fausse).
-- Force pendant 5 min après chaque kill.
+- **Schwi ?** : Tu connais Schwi au début de la partie, avec 40 % de chance que l'information soit fausse.
+- **Fureur** : Tu as l'effet Force pendant 5 minutes après chaque kill.
 
 **Finale**
-- 18 Ailes (élytres) pour planer entre les bâtiments.
-- Lame de l'Infini : tue les ennemis à moins de 2 cœurs dans 5 blocs (+1 cœur par kill).
-- Les dégâts de Jibril sur toi sont doublés.
+- **18 Ailes** : Des élytres pour planer entre les bâtiments et trouver tes ennemis.
+- **Lame de l'Infini** : Tue et fait exploser les joueurs à moins de 5 blocs ayant moins de 2 cœurs : +1 cœur par kill. *(recharge 10 min, si kill instantané)*
+- *Attention* — Dégâts de jibril : Comptés doubles sur toi
 
 #### Ōkein (solo)
-*Gagner seul ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu connais le rôle du premier joueur blessé.
-- Enclume, 200 niveaux, Résistance au feu, livre Flame : seul à pouvoir utiliser le feu.
-- L'eau te brûle (1 cœur/s).
+- **Premier blessé** : Tu connais le rôle de la première personne à prendre des dégâts (cela peut être toi).
+- **Forge et feu** : À l'annonce du rôle : une enclume, 200 niveaux, Résistance au feu et un livre Flame. Seul rôle à pouvoir utiliser le feu.
 
 **Finale**
-- Marteau de destruction : pluie d'enclumes 5x5, 4 cœurs chacune (toutes les 15 min, 5 si kill).
+- **Marteau de destruction** : Fait tomber des enclumes sur 5×5 blocs : chacune retire 4 cœurs au joueur touché. *(recharge 15 min, si kill 5 min)*
+- *Attention* — L'eau te blesse : 1 cœur par seconde
 
 #### Kainas (solo)
-*Gagner seul ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu connais le rôle du premier joueur à obtenir la régénération.
-- /forest : tout le végétal à l'infini.
-- Le feu te fait des dégâts doublés.
+- **Première régénération** : Tu connais le rôle de la première personne à obtenir la régénération (cela peut être toi).
+- **/forest** : Un inventaire te donne tout ce qui est végétal à l'infini.
 
 **Finale**
-- Cage végétale 5x5 pendant 1 min : régénération + vitesse pour toi, Lenteur II pour les autres (15 min, 10 si kill).
+- **Cage végétale** : Cage de feuilles 5×5 : Régénération + Vitesse pour toi, Lenteur II pour tes adversaires. Ils peuvent la quitter en cassant les blocs. *(durée 1 min, recharge 15 min, si kill 10 min)*
+- *Attention* — Le feu : Te fait des dégâts doublés
 
 #### Teto (solo)
-*Gagner seul ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu connais le rôle d'un joueur de ton choix.
-- Tu choisis toujours le mini-jeu, même sans gagner le PvP.
+- **Information** : Tu connais le rôle d'une personne de ton choix dès le début de la partie.
+- **Choix du mini-jeu** : Tu choisis le mini-jeu, que tu gagnes ou non le PvP.
 
 **Finale**
-- Roi d'échec : invincible 10 s, ta position est révélée, −2 cœurs (toutes les 10 min).
-- Rappel royal : ressuscite le joueur de ton choix, il devient ton allié.
+- **Rappel royal** : Fais revivre n'importe quel joueur : il devient ton allié pour la finale, comme un /alliance.
+- **Roi d'échec** : Invincible, mais ta position est révélée à tous et tu ne peux pas frapper. Coûte 2 cœurs, même si cela te tue. *(durée 10 s, recharge 10 min)*
 
 #### Holou (solo)
-*Gagner seul ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Au début, cache les pseudos et rôles des morts contre 2 cœurs (toi seul les vois).
-- /teleport <joueur> <joueur> : échange la place de 2 joueurs (1 fois), ils reçoivent un livre aléatoire.
+- **Mémoire des morts** : Au début, tu peux cacher les pseudos et rôles des morts contre 2 cœurs (seul toi les vois).
+- **Échange de place** : /teleport <joueur> <joueur> échange la place de deux joueurs et leur donne un livre aléatoire (1 fois).
 
 **Finale**
-- Bâton de téléportation : à 30 blocs du joueur de ton choix, aveugle 5 s (toutes les 10 min).
-- Aucun dégât des catastrophes de Jibril.
+- **TP Stick** : Téléporte-toi à 30 blocs du joueur de ton choix. Cécité en contrepartie. *(durée 5 s, recharge 10 min)*
+- *Avantage* — Catastrophes de jibril : Aucun dégât pour toi
 
 </details>
 
 <details>
 <summary><b>⚪ Autres</b> — 4 rôles · avantage : Défini par le rôle</summary>
 
-#### Ivan Zell (duo avec **Nonna**)
+#### Ivan Zell (duo avec Nonna)
 *Gagner avec Nonna.*
 
 **Minage**
-- Bâton de recul au Sumo (1 utilisation par manche).
-- Tu connais Riku et Nonna sans savoir qui est qui (10 % d'info fausse).
+- **Bâton de recul** : Au Sumo, tu reçois un bâton Recul I (1 utilisation par manche).
+- **Informations** : Tu connais l'identité de Riku et Nonna sans savoir qui est qui (10 % de chance d'info fausse).
 
 **Finale**
-- ID Helmet (fer, Protection I) : révèle les traces de pas des joueurs pendant 10 s.
+- **ID Helmet** : Remplace ton casque (fer, Protection I) pour détecter les traces de pas des joueurs. *(traces 10 s)*
 
-#### Nonna Zell (duo avec **Ivan**)
+#### Nonna Zell (duo avec Ivan)
 *Gagner avec Ivan.*
 
 **Minage**
-- Bâton de recul au Sumo (1 utilisation par manche).
+- **Bâton de recul** : Au Sumo, tu reçois un bâton Recul I (1 utilisation par manche).
 
 **Finale**
-- Oracle Card : téléporte un joueur au hasard sur la carte (20 % de risque que ce soit toi).
-- Si Ivan meurt : rejoins Corone (Vitesse I) ou Riku et Schwi (Faiblesse à moins de 10 blocs de Riku).
+- **Oracle Card** : Téléporte 1 joueur au hasard sur la carte s'il n'est pas en combat. 20 % de risque d'être téléportée à sa place. *(recharge 20 min)*
+- *Si ivan meurt : choisis ton camp* — Camp de corone dola : Vitesse I pour le reste de la partie
+- *Si ivan meurt : choisis ton camp* — Camp de riku et schwi : 3 contre 2, mais Faiblesse pour toi et Riku à moins de 10 blocs
 
 #### Miko (solo)
-*Gagner seule ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu connais l'identité de Riku.
-- 12 cœurs pendant toute la partie.
+- **Identité de Riku** : Tu connais l'identité de Riku dès le début de la partie.
+- **12 cœurs** : Tu as 12 cœurs durant toute la partie.
 
 **Finale**
-- Œil mécanique : fait revenir les joueurs proches 10 s en arrière (toutes les 20 min).
-- Si Ino meurt, Izuna peut te rejoindre : Hâte II pour vous deux.
+- **Œil mécanique** : Fait revenir les joueurs 10 secondes en arrière (activation de 30 secondes). *(durée 30 s, recharge 20 min)*
+- *Si ino meurt* — Izuna peut te rejoindre : Hâte II pour vous deux
+- *Si ino meurt* — Si tu es en alliance : Mieux vaut trahir ton ennemi
 
 #### 179 Ghost (solo)
-*Gagner seul ou en alliance (/alliance).*
+*Gagner en solo ou en alliance.*
 
 **Minage**
-- Tu reçois les identités de Riku, Corone, Lily et Schwi (sans savoir qui est qui).
+- **Identités** : Tu reçois l'identité de Riku, Corone Dola, Lily et Schwi (sans savoir qui est qui).
+- **Aucun avantage** : Tu ne disposes d'aucun avantage durant les mini-jeux.
 
 **Finale**
-- Invisible, Vitesse II, pas de dégâts de chute, mais tu ne peux pas attaquer.
-- Objet Fantôme : redeviens visible (5 min avant de pouvoir disparaître).
-- Si tu tues Corone, elle rejoint ton équipe.
+- **Invisibilité** : Invisible avec Vitesse II et sans dégâts de chute, mais tu ne peux attaquer personne.
+- **Objet Fantôme** : Clic droit pour redevenir visible, ou invisible. Redevenu visible, 5 min d'attente avant de disparaître. *(recharge 5 min)*
+- *Si tu tues corone dola* — Elle rejoint ton équipe : Et reçoit aussi l'objet Fantôme
 
 </details>
+
+<!-- roles:end -->
 
 ---
 
 ## 🎮 Mini-games
 
-Spleef · Splegg · TNT Run · Parkour · Bloc Party · Sumo · The Floor Is Lava · Dés à coudre · Anvil Rain · Word Chain Battle · Logical Deduction · Mental Chess · Memory Game · Materialization Shiritori · Oracle Card.
+Spleef · Splegg · TNT Run · Parkour · Bloc Party · Sumo · The Floor Is Lava · Dés à coudre · Anvil Rain · Word Chain Battle · Logical Deduction · Mental Chess · Memory Game. Challenges (`/challenge`) are played as **rock-paper-scissors in a picture menu**.
+
+| Mini-game | How it plays |
+|---|---|
+| Spleef | Best of 3 rounds on a snow floor above water |
+| Sumo | Round platform in a sealed water basin, invisible walls (nobody leaves the arena), best of 3 |
+| Splegg | Two-floor glass tower; eggs fly fast and **straight through players**, every block takes 3 hits |
+| Parkour | Two parallel lanes, 7 kinds of obstacles (jumps, stairs, ice, fences, ladder tower, zigzag, beam), every jump is possible (gaps ≤ 3) |
+| Word Chain Battle | Real **French dictionary** (318 000 words, offline, accents optional), 3 errors = eliminated |
+| Mental Chess | 6×8 chess with **check, checkmate, castling (king + rook click), en passant**; stalemate/insufficient material → more material wins |
+| Memory Game | 5 rounds drawn from 17 builds, from the easiest to the hardest |
+| Rock-paper-scissors | Menu with 3 textured icons (pack), ties replayed twice then random |
 The game to play is drawn by a roulette; the PvP winner can re-roll it once, **Stéphanie** and **Teto** can pick it. The winner receives a random enchanted book. Roles change the rules (Schwi is faster, Izuna blinds in Bloc Party, Ino slows in TNT Run/Splegg, Kurami/Feel get two lives in some games…).
 
 ---

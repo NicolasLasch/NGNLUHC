@@ -57,6 +57,8 @@ public class RoleCardManager implements Listener {
     private final ResourcePackHost packHost;
 
     private int joinCharacter;
+    /** Texts of the cards (cards/texts.yml), used for players without the resource pack. */
+    private YamlConfiguration texts = new YamlConfiguration();
     private String packUrl = "";
     private String packSha1 = "";
 
@@ -78,6 +80,10 @@ public class RoleCardManager implements Listener {
      * Read the glyph layout generated together with the resource pack.
      */
     private void loadGlyphLayout() {
+        var textStream = plugin.getResource("cards/texts.yml");
+        if (textStream != null) {
+            texts = YamlConfiguration.loadConfiguration(new InputStreamReader(textStream, java.nio.charset.StandardCharsets.UTF_8));
+        }
         var stream = plugin.getResource("cards/glyphs.yml");
         if (stream == null) {
             MessageUtil.logWarning("cards/glyphs.yml is missing: role cards will use the text fallback.");
@@ -346,30 +352,114 @@ public class RoleCardManager implements Listener {
     }
 
     /**
-     * Item describing the role and its mining-phase powers.
+     * Item describing the role and its mining-phase powers (same wording as the picture card).
      *
      * @param role Role shown
      * @return Description item
      */
     private ItemStack describeRoleItem(Role role) {
+        String base = "roles." + role.getRoleType().name();
+        if (!texts.contains(base)) {
+            List<String> lore = new ArrayList<>();
+            lore.add("&7Faction : &f" + role.getRoleType().getFaction().getDisplayName());
+            lore.add("&7Objectif : &f" + role.getObjective());
+            lore.add("");
+            role.getDescription().forEach(line -> lore.add("&f" + line));
+            return new ItemBuilder(Material.PLAYER_HEAD).name("&5&l" + role.getDisplayName()).lore(lore).build();
+        }
         List<String> lore = new ArrayList<>();
-        lore.add("&7Faction : &f" + role.getRoleType().getFaction().getDisplayName());
-        lore.add("&7Objectif : &f" + role.getObjective());
+        lore.add("&7Faction : &f" + texts.getString(base + ".faction"));
+        lore.add("&7OBJECTIF " + (texts.getString(base + ".duo") != null ? "DU DUO" : "EN SOLO") + " : &f" + texts.getString(base + ".objective"));
         lore.add("");
-        role.getDescription().forEach(line -> lore.add("&f" + line));
-        return new ItemBuilder(Material.PLAYER_HEAD).name("&5&l" + role.getDisplayName()).lore(lore).build();
+        lore.add("&6&lPHASE DE MINAGE");
+        for (Map<?, ?> entry : texts.getMapList(base + ".mining")) {
+            addTitledText(lore, String.valueOf(entry.get("title")), String.valueOf(entry.get("text")));
+        }
+        return new ItemBuilder(Material.PLAYER_HEAD).name("&5&l" + texts.getString(base + ".name")).lore(lore).build();
     }
 
     /**
-     * Item describing the finale powers.
+     * Item describing the finale powers (same wording as the picture card: abilities, durations,
+     * cooldowns and conditions).
      *
      * @param role Role shown
      * @return Description item
      */
     private ItemStack describeArenaItem(Role role) {
+        String base = "roles." + role.getRoleType().name();
         List<String> lore = new ArrayList<>();
-        role.getArenaPhaseDescription().forEach(line -> lore.add("&f" + line));
-        return new ItemBuilder(Material.NETHER_STAR).name("&6&lFinale").lore(lore).build();
+        if (!texts.contains(base)) {
+            role.getArenaPhaseDescription().forEach(line -> lore.add("&f" + line));
+            return new ItemBuilder(Material.NETHER_STAR).name("&6&lFinale").lore(lore).build();
+        }
+        for (Map<?, ?> entry : texts.getMapList(base + ".finale")) {
+            addTitledText(lore, String.valueOf(entry.get("title")), String.valueOf(entry.get("text")));
+            StringBuilder chips = new StringBuilder();
+            if (entry.get("chips") instanceof List<?> chipList) {
+                for (Object chip : chipList) {
+                    if (chip instanceof List<?> pair && pair.size() == 2) {
+                        chips.append("&8").append(pair.get(0)).append(" &f").append(pair.get(1)).append("   ");
+                    }
+                }
+            }
+            if (chips.length() > 0) {
+                lore.add("  " + chips.toString().trim());
+            }
+        }
+        for (Map<?, ?> condition : texts.getMapList(base + ".conditions")) {
+            lore.add("");
+            lore.add("&7" + condition.get("title"));
+            if (condition.get("options") instanceof List<?> options) {
+                for (Object option : options) {
+                    if (option instanceof Map<?, ?> map) {
+                        String color = "good".equals(map.get("kind")) ? "&a" : "bad".equals(map.get("kind")) ? "&c" : "&e";
+                        String text = String.valueOf(map.get("text"));
+                        lore.add(color + "▸ " + map.get("label") + (text.isEmpty() ? "" : " : &f" + text));
+                    }
+                }
+            }
+        }
+        return new ItemBuilder(Material.NETHER_STAR).name("&6&lFINALE / LOVE FIGHT").lore(lore).build();
+    }
+
+    /**
+     * Add a power to a lore: its title in yellow, its text wrapped on several grey lines.
+     *
+     * @param lore  Lore being built
+     * @param title Title of the power
+     * @param text  Description of the power
+     */
+    private void addTitledText(List<String> lore, String title, String text) {
+        lore.add("&e" + title);
+        for (String line : wrapText(text, 44)) {
+            lore.add("&7  " + line);
+        }
+    }
+
+    /**
+     * Split a text on several lines of at most {@code width} characters (on spaces).
+     *
+     * @param text  Text to wrap
+     * @param width Maximum line length
+     * @return The lines
+     */
+    static List<String> wrapText(String text, int width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (line.length() > 0 && line.length() + 1 + word.length() > width) {
+                lines.add(line.toString());
+                line.setLength(0);
+            }
+            if (line.length() > 0) {
+                line.append(' ');
+            }
+            line.append(word);
+        }
+        if (line.length() > 0) {
+            lines.add(line.toString());
+        }
+        return lines;
     }
 
     // ------------------------------------------------------------------ clicks

@@ -16,8 +16,7 @@ public enum MiniGameType {
     WORD_CHAIN_BATTLE("Word Chain Battle", "The last letter of a word must be the first letter of the next word"),
     LOGICAL_DEDUCTION("Logical Deduction", "Solve a mystery based on logical clues"),
     MENTAL_CHESS("Mental Chess", "Simplified chess with time constraints"), //fait
-    MEMORY_GAME("Memory Game", "Memorize and reproduce patterns with increasing difficulty"),
-    ORACLE_CARD("Oracle Card", "Advanced card game");
+    MEMORY_GAME("Memory Game", "Memorize and reproduce patterns with increasing difficulty");
 
     private final String displayName;
     private final String description;

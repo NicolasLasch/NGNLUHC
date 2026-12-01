@@ -22,8 +22,7 @@ import org.bukkit.util.Vector;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
-// Working
-// TODO : Fix some arena for not overflowing water + walls
+// The arena is a sealed basin (see buildSumoArena): the water cannot overflow and the walls keep players inside.
 public class SumoMiniGame extends MiniGameBase implements Listener {
     private int player1Score = 0;
     private int player2Score = 0;
@@ -146,50 +145,100 @@ public class SumoMiniGame extends MiniGameBase implements Listener {
         });
     }
 
+    /**
+     * Build the sumo arena: a round platform above a sealed water basin, closed on every side by walls.
+     * The basin is built from the bottom up (floor, walls, then water) so the water can never leak out.
+     *
+     * @param world  Mini-game world
+     * @param center Centre of the platform (top layer of the platform)
+     */
     private void buildSumoArena(World world, Location center) {
-        // Clear the area
-        for (int x = -ARENA_RADIUS - 2; x <= ARENA_RADIUS + 2; x++) {
-            for (int z = -ARENA_RADIUS - 2; z <= ARENA_RADIUS + 2; z++) {
-                for (int y = -5; y <= 5; y++) {
-                    world.getBlockAt(center.getBlockX() + x, center.getBlockY() + y, center.getBlockZ() + z).setType(Material.AIR);
+        int outer = ARENA_RADIUS + 2;
+        clearArenaVolume(world, center, outer);
+        buildBasinFloorAndWalls(world, center, outer);
+        fillBasinWater(world, center, outer - 1);
+        buildPlatform(world, center);
+        buildInvisibleCeilingWalls(world, center, outer);
+        setArenaBlock(world, center, 0, 1, 0, Material.YELLOW_CONCRETE);
+    }
+
+    /**
+     * Replace one block of the arena (offsets are relative to the arena centre).
+     */
+    private void setArenaBlock(World world, Location center, int dx, int dy, int dz, Material material) {
+        world.getBlockAt(center.getBlockX() + dx, center.getBlockY() + dy, center.getBlockZ() + dz).setType(material, false);
+    }
+
+    /**
+     * Empty the whole volume of the arena (and a margin) so leftovers of a previous round disappear.
+     */
+    private void clearArenaVolume(World world, Location center, int outer) {
+        for (int x = -outer - 1; x <= outer + 1; x++) {
+            for (int z = -outer - 1; z <= outer + 1; z++) {
+                for (int y = -6; y <= 6; y++) {
+                    setArenaBlock(world, center, x, y, z, Material.AIR);
                 }
             }
         }
+    }
 
-        // Build the circular platform
+    /**
+     * Solid floor (y = -5) and solid walls (y = -5 .. -1) of the basin.
+     */
+    private void buildBasinFloorAndWalls(World world, Location center, int outer) {
+        for (int x = -outer; x <= outer; x++) {
+            for (int z = -outer; z <= outer; z++) {
+                setArenaBlock(world, center, x, -5, z, Material.BLACK_CONCRETE);
+                boolean wall = Math.abs(x) == outer || Math.abs(z) == outer;
+                if (wall) {
+                    for (int y = -4; y <= -1; y++) {
+                        setArenaBlock(world, center, x, y, z, Material.BLACK_CONCRETE);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Fill the basin with water on three layers (y = -4 .. -2), below the platform.
+     */
+    private void fillBasinWater(World world, Location center, int inner) {
+        for (int x = -inner; x <= inner; x++) {
+            for (int z = -inner; z <= inner; z++) {
+                for (int y = -4; y <= -2; y++) {
+                    setArenaBlock(world, center, x, y, z, Material.WATER);
+                }
+            }
+        }
+    }
+
+    /**
+     * Round platform of concrete on top of the water.
+     */
+    private void buildPlatform(World world, Location center) {
         for (int x = -ARENA_RADIUS; x <= ARENA_RADIUS; x++) {
             for (int z = -ARENA_RADIUS; z <= ARENA_RADIUS; z++) {
-                double distance = Math.sqrt(x * x + z * z);
-
-                if (distance <= ARENA_RADIUS) {
-                    world.getBlockAt(center.getBlockX() + x, center.getBlockY(), center.getBlockZ() + z).setType(Material.GRAY_CONCRETE);
+                if (Math.sqrt(x * x + z * z) <= ARENA_RADIUS) {
+                    setArenaBlock(world, center, x, 0, z, Material.GRAY_CONCRETE);
+                    setArenaBlock(world, center, x, -1, z, Material.GRAY_CONCRETE);
                 }
             }
         }
+    }
 
-        // Build walls around water area to prevent overflow
-        for (int x = -ARENA_RADIUS - 2; x <= ARENA_RADIUS + 2; x++) {
-            for (int z = -ARENA_RADIUS - 2; z <= ARENA_RADIUS + 2; z++) {
-                if (Math.abs(x) == ARENA_RADIUS + 2 || Math.abs(z) == ARENA_RADIUS + 2) {
-                    for (int y = -5; y <= -1; y++) {
-                        world.getBlockAt(center.getBlockX() + x, center.getBlockY() + y, center.getBlockZ() + z).setType(Material.BLACK_CONCRETE);
-                        world.getBlockAt(center.getBlockX() + x, center.getBlockY() + y + 5, center.getBlockZ() + z).setType(Material.BARRIER);
+    /**
+     * Invisible barrier walls above the basin: nobody can leave the arena by jumping over the edge.
+     */
+    private void buildInvisibleCeilingWalls(World world, Location center, int outer) {
+        for (int x = -outer; x <= outer; x++) {
+            for (int z = -outer; z <= outer; z++) {
+                if (Math.abs(x) == outer || Math.abs(z) == outer) {
+                    for (int y = 0; y <= 5; y++) {
+                        setArenaBlock(world, center, x, y, z, Material.BARRIER);
                     }
-                } else {
-                    world.getBlockAt(center.getBlockX() + x, center.getBlockY() - 4, center.getBlockZ() + z).setType(Material.BLACK_CONCRETE);
                 }
             }
         }
-
-        // Add contained water pool
-        for (int x = -ARENA_RADIUS - 1; x <= ARENA_RADIUS + 1; x++) {
-            for (int z = -ARENA_RADIUS - 1; z <= ARENA_RADIUS + 1; z++) {
-                world.getBlockAt(center.getBlockX() + x, center.getBlockY() - 3, center.getBlockZ() + z).setType(Material.WATER);
-            }
-        }
-
-        // Add decoration
-        world.getBlockAt(center.getBlockX(), center.getBlockY() + 1, center.getBlockZ()).setType(Material.YELLOW_CONCRETE);
     }
 
     private void teleportPlayersToArena() {
@@ -282,7 +331,7 @@ public class SumoMiniGame extends MiniGameBase implements Listener {
         Material blockType = player.getLocation().getBlock().getType();
 
         if (blockType == Material.WATER ||
-                player.getLocation().getY() < arenaCenter.getY() - 1) {
+                player.getLocation().getY() < arenaCenter.getY() - 1.5) {
 
             // Run task to ensure sync
             Bukkit.getScheduler().runTask(plugin, () -> {

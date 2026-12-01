@@ -78,6 +78,14 @@ if [ -d "$ROOT/.github/scripts/bot" ]; then
   sleep 10
 fi
 
+# ---- Part 1b: two clients play every mini-game (started with the admin test command) ----
+send "op NgnlBot2"
+if [ -f "$WORK/bot/minigame-test.js" ]; then
+  (cd "$WORK/bot" && node minigame-test.js localhost 25599) | tee "$WORK/minigames.log"
+  grep -q "MINIGAME TEST PASSED" "$WORK/minigames.log" || fail "the mini-game scenario failed (see above)"
+  sleep 10
+fi
+
 # ---- Part 2: an empty second game right after (clean restart, structures, arena) ----
 send "ngnl start";     wait_for 'has begun' 240 || fail "game did not start"
 sleep 10

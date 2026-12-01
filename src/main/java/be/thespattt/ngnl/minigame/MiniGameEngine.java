@@ -25,6 +25,8 @@ import java.util.*;
 public class MiniGameEngine {
     private final NoGameNoLife plugin;
     private final Map<String, MiniGameBase> activeMiniGames = new HashMap<>();
+    /** Games started by an admin to try a mini-game: they have no consequence (no hearts, no reward). */
+    private final java.util.Set<String> testGames = new java.util.HashSet<>();
     private final Map<UUID, BukkitTask> returnTasks = new HashMap<>();
     private final Set<UUID> recentHeartChange = new HashSet<>();
     /** Last heart loss of each player, kept so it can be cancelled (Makoto, Old Deus Fragment). */
@@ -105,9 +107,6 @@ public class MiniGameEngine {
             case ANVIL_RAIN:
                 miniGame = new AnvilRainMiniGame(plugin, killerId, victimId, killerWonPvP);
                 break;
-            case ORACLE_CARD:
-                miniGame = new OracleCardMiniGame(plugin, killerId, victimId, killerWonPvP);
-                break;
             case WORD_CHAIN_BATTLE:
                 miniGame = new WordChainBattleMiniGame(plugin, killerId, victimId, killerWonPvP);
                 break;
@@ -160,6 +159,22 @@ public class MiniGameEngine {
     }
 
     /**
+     * Start a mini-game as a test (admin command): same game, but without any consequence when it ends.
+     *
+     * @param miniGameType Type of mini-game
+     * @param first        First player
+     * @param second       Second player
+     * @return True if the mini-game started
+     */
+    public boolean startTestGame(MiniGameType miniGameType, Player first, Player second) {
+        boolean started = startGame(miniGameType, first, second);
+        if (started) {
+            testGames.add(first.getUniqueId() + "-" + second.getUniqueId());
+        }
+        return started;
+    }
+
+    /**
      * End a mini-game and handle the result
      *
      * @param gameId ID of the mini-game
@@ -173,6 +188,17 @@ public class MiniGameEngine {
 
         // Remove the game
         activeMiniGames.remove(gameId);
+
+        if (testGames.remove(gameId)) {
+            MessageUtil.broadcast("&7(Mini-game de test terminé : aucune conséquence)");
+            UUID first = miniGame.getPlayer1UUID();
+            UUID second = miniGame.getPlayer2UUID();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                returnPlayerToGame(first);
+                returnPlayerToGame(second);
+            }, 100L);
+            return;
+        }
 
         // Get players
         UUID player1UUID = miniGame.getPlayer1UUID();

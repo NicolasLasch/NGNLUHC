@@ -23,7 +23,7 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 // Working
-// TODO : Add more builds and variety
+// A pool of builds is defined below; every game plays 5 of them, from the easiest to the hardest.
 public class MemoryMiniGame extends MiniGameBase implements Listener {
     private enum GamePhase {
         SETUP,
@@ -71,73 +71,79 @@ public class MemoryMiniGame extends MiniGameBase implements Listener {
         initializeStructures();
     }
 
+    /**
+     * Fill the pool of builds, then keep five of them for this game, ordered from the easiest to the hardest.
+     */
     private void initializeStructures() {
-        structures.add(new MemoryStructure(
-                Arrays.asList(
-                        new BlockData(0, 0, 0, Material.RED_CONCRETE),
-                        new BlockData(1, 0, 0, Material.RED_CONCRETE),
-                        new BlockData(0, 0, 1, Material.RED_CONCRETE),
-                        new BlockData(1, 0, 1, Material.RED_CONCRETE)
-                ),
-                "Simple Square"
-        ));
+        List<MemoryStructure> pool = new ArrayList<>(buildStructurePool());
+        pool.sort(Comparator.comparingInt(structure -> structure.getBlocks().size()));
+        Random random = new Random();
+        int slice = pool.size() / TOTAL_ROUNDS;
+        for (int round = 0; round < TOTAL_ROUNDS; round++) {
+            int from = round * slice;
+            int to = round == TOTAL_ROUNDS - 1 ? pool.size() : from + slice;
+            structures.add(pool.get(from + random.nextInt(to - from)));
+        }
+    }
 
-        structures.add(new MemoryStructure(
-                Arrays.asList(
-                        new BlockData(0, 0, 0, Material.BLUE_CONCRETE),
-                        new BlockData(1, 0, 0, Material.BLUE_CONCRETE),
-                        new BlockData(2, 0, 0, Material.BLUE_CONCRETE),
-                        new BlockData(1, 0, 1, Material.BLUE_CONCRETE),
-                        new BlockData(1, 0, 2, Material.BLUE_CONCRETE)
-                ),
-                "T Shape"
-        ));
+    /**
+     * Parse a build described by layers of rows: layers go from the bottom up, rows are separated by '/', a
+     * character is mapped to a block by the legend ("R=RED_CONCRETE,B=BLUE_CONCRETE") and '.' is empty.
+     *
+     * @param name   Name of the build
+     * @param legend Character to material mapping
+     * @param layers Layers from the bottom to the top, each one "row/row/row" (x = column, z = row)
+     * @return The structure
+     */
+    private static MemoryStructure structure(String name, String legend, String... layers) {
+        Map<Character, Material> materials = new HashMap<>();
+        for (String entry : legend.split(",")) {
+            String[] parts = entry.split("=");
+            materials.put(parts[0].charAt(0), Material.valueOf(parts[1]));
+        }
+        List<BlockData> blocks = new ArrayList<>();
+        for (int y = 0; y < layers.length; y++) {
+            String[] rows = layers[y].split("/");
+            for (int z = 0; z < rows.length; z++) {
+                for (int x = 0; x < rows[z].length(); x++) {
+                    Material material = materials.get(rows[z].charAt(x));
+                    if (material != null) {
+                        blocks.add(new BlockData(x, y, z, material));
+                    }
+                }
+            }
+        }
+        return new MemoryStructure(blocks, name);
+    }
 
-        structures.add(new MemoryStructure(
-                Arrays.asList(
-                        new BlockData(0, 0, 0, Material.OAK_PLANKS),
-                        new BlockData(1, 0, 0, Material.OAK_PLANKS),
-                        new BlockData(2, 0, 0, Material.OAK_PLANKS),
-                        new BlockData(0, 1, 0, Material.GLASS),
-                        new BlockData(2, 1, 0, Material.GLASS),
-                        new BlockData(1, 2, 0, Material.OAK_SLAB),
-                        new BlockData(1, 1, 0, Material.OAK_DOOR)
-                ),
-                "Little House"
-        ));
-
-        structures.add(new MemoryStructure(
-                Arrays.asList(
-                        new BlockData(0, 0, 0, Material.RED_CONCRETE),
-                        new BlockData(1, 0, 0, Material.BLUE_CONCRETE),
-                        new BlockData(2, 0, 0, Material.YELLOW_CONCRETE),
-                        new BlockData(0, 0, 1, Material.GREEN_CONCRETE),
-                        new BlockData(1, 0, 1, Material.BLACK_CONCRETE),
-                        new BlockData(2, 0, 1, Material.WHITE_CONCRETE),
-                        new BlockData(0, 0, 2, Material.PINK_CONCRETE),
-                        new BlockData(1, 0, 2, Material.PURPLE_CONCRETE),
-                        new BlockData(2, 0, 2, Material.CYAN_CONCRETE)
-                ),
-                "Color Pattern"
-        ));
-
-        structures.add(new MemoryStructure(
-                Arrays.asList(
-                        new BlockData(1, 0, 1, Material.STONE),
-                        new BlockData(1, 1, 1, Material.STONE),
-                        new BlockData(1, 2, 1, Material.STONE),
-                        new BlockData(0, 2, 0, Material.GOLD_BLOCK),
-                        new BlockData(2, 2, 0, Material.GOLD_BLOCK),
-                        new BlockData(0, 2, 2, Material.GOLD_BLOCK),
-                        new BlockData(2, 2, 2, Material.GOLD_BLOCK),
-                        new BlockData(0, 3, 0, Material.DIAMOND_BLOCK),
-                        new BlockData(2, 3, 0, Material.DIAMOND_BLOCK),
-                        new BlockData(0, 3, 2, Material.DIAMOND_BLOCK),
-                        new BlockData(2, 3, 2, Material.DIAMOND_BLOCK),
-                        new BlockData(1, 3, 1, Material.EMERALD_BLOCK)
-                ),
-                "Tower Design"
-        ));
+    /**
+     * Every build available to the game (3 x 3 footprint, at most 4 blocks high, full blocks only).
+     */
+    private static List<MemoryStructure> buildStructurePool() {
+        String colors = "R=RED_CONCRETE,B=BLUE_CONCRETE,Y=YELLOW_CONCRETE,G=GREEN_CONCRETE,K=BLACK_CONCRETE,W=WHITE_CONCRETE,"
+                + "P=PINK_CONCRETE,V=PURPLE_CONCRETE,C=CYAN_CONCRETE,O=ORANGE_CONCRETE,L=LIME_CONCRETE";
+        return List.of(
+                structure("Carré", "R=RED_CONCRETE", "RR./RR./..."),
+                structure("Ligne bicolore", "B=BLUE_CONCRETE,Y=YELLOW_CONCRETE", "BYB/.../..."),
+                structure("Escalier", "S=STONE,W=WHITE_CONCRETE", "SSS/.../...", "SS./.../...", "S../.../..."),
+                structure("Forme en T", "B=BLUE_CONCRETE", "BBB/.B./.B."),
+                structure("Croix", "W=WHITE_CONCRETE,R=RED_CONCRETE", ".W./WRW/.W."),
+                structure("Forme en L", "G=GREEN_CONCRETE,L=LIME_CONCRETE", "GL./G../G..", "G../.../..."),
+                structure("Petite maison", "P=OAK_PLANKS,G=GLASS,L=SPRUCE_LOG", "PPP/P.P/PPP", "PGP/G.G/PGP", "LLL/LLL/LLL"),
+                structure("Motif de couleurs", colors, "RBY/GKW/PVC"),
+                structure("Pyramide", "S=SANDSTONE,G=GOLD_BLOCK", "SSS/SSS/SSS", ".S./SGS/.S.", ".../.G./..."),
+                structure("Damier", "K=BLACK_CONCRETE,W=WHITE_CONCRETE", "KWK/WKW/KWK", "WKW/KWK/WKW"),
+                structure("Mur arc-en-ciel", colors, "RRR/.../...", "OOO/.../...", "YYY/.../...", "LLL/.../..."),
+                structure("Arche", "S=STONE_BRICKS,C=CHISELED_STONE_BRICKS", "S.S/.../...", "S.S/.../...", "SCS/.../..."),
+                structure("Tour de pierre", "S=STONE,G=GOLD_BLOCK,D=DIAMOND_BLOCK,E=EMERALD_BLOCK",
+                        ".../.S./...", ".../.S./...", "G.G/.S./G.G", "D.D/.E./D.D"),
+                structure("Trône", "Q=QUARTZ_BLOCK,R=RED_CONCRETE,G=GOLD_BLOCK", "QQQ/QRQ/...", "Q.Q/QRQ/...", "G.G/QQQ/..."),
+                structure("Totem", "R=RED_CONCRETE,Y=YELLOW_CONCRETE,B=BLUE_CONCRETE,G=GREEN_CONCRETE",
+                        ".G./.G./...", "RGR/.B./...", ".Y./.Y./...", "RYR/.R./..."),
+                structure("Château", "S=COBBLESTONE,B=STONE_BRICKS,G=GLASS", "SSS/S.S/SSS", "S.S/.../S.S", "SBS/BGB/SBS", "S.S/.../S.S"),
+                structure("Autel", "O=OBSIDIAN,L=SEA_LANTERN,P=PURPLE_CONCRETE", "OOO/OLO/OOO", "P.P/.../P.P", "PPP/P.P/PPP", ".../.L./..."),
+                structure("Damier de couleurs", colors, "RBR/BRB/RBR", "YGY/GYG/YGY", "WKW/KWK/WKW")
+        );
     }
 
     @Override

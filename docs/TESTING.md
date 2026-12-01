@@ -39,6 +39,7 @@ Do this with the pack **loaded** and **declined**.
 | `/ngnl start` | Everybody teleported to **different** spots of a fresh `ngnl_mining`, on dry land; border = 2× radius |
 | Wait for episode 2 (1 min with the test config) | "Episode 2 has started", PvP message, roles revealed + cards |
 | Kill a mob / fall / lava | You never die: at worst you stay at 1 heart + message |
+| `/ngnl minigame <TYPE> <p1> <p2>` | Starts a mini-game for two players without playing the PvP (no hearts lost, no reward); `/ngnl minigame end <player>` stops it. Types: SPLEEF, TNT_RUN, PARKOUR, BLOC_PARTY, SUMO, SPLEGG, FLOOR_IS_LAVA, DES_A_COUDRE, ANVIL_RAIN, WORD_CHAIN_BATTLE, LOGICAL_DEDUCTION, MENTAL_CHESS, MEMORY_GAME |
 | `/ngnl forcearena` | Everyone teleported to the arena (generated city), Love Gun received, finale items appear, border starts shrinking |
 | `/ngnl stop` | Back to lobby, inventories cleared, **mining world deleted and a new one generated** (check the `ngnl_mining` folder timestamp) |
 | Start a second game right after | Works the same (no stale roles, no leftover clones/items, scoreboard OK) |

@@ -262,7 +262,6 @@ public class RandomMiniGameSelector implements Listener {
             case LOGICAL_DEDUCTION: return Material.COMPASS;
             case MENTAL_CHESS: return Material.CHEST;
             case MEMORY_GAME: return Material.CLOCK;
-            case ORACLE_CARD: return Material.ENCHANTED_BOOK;
             default: return Material.PAPER;
         }
     }

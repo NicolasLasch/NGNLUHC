@@ -4,6 +4,7 @@ import be.thespattt.ngnl.NoGameNoLife;
 import be.thespattt.ngnl.game.world.WorldManager;
 import be.thespattt.ngnl.minigame.MiniGameBase;
 import be.thespattt.ngnl.minigame.MiniGameType;
+import be.thespattt.ngnl.minigame.games.chess.ChessBoard;
 import be.thespattt.ngnl.util.MessageUtil;
 
 import org.bukkit.*;
@@ -31,7 +32,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 // Working
-// TODO : Add rock & Check careful + Ressource pack
+// Full rules (check, checkmate, castling, en passant) live in chess/ChessBoard; piece icons come from the resource pack.
 public class ChessMiniGame extends MiniGameBase implements Listener {
 
     // Game state
@@ -40,7 +41,9 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
     private int moveTimeRemaining = 15;
     private BukkitTask moveTimerTask;
 
-    private final ChessPiece[][] board = new ChessPiece[6][8];
+    private ChessBoard engine;
+    /** The squares of the engine: board[row][col], null when empty. */
+    private ChessBoard.Piece[][] board;
     private Inventory player1Board; // White player's view
     private Inventory player2Board; // Black player's view
 
@@ -240,57 +243,6 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
             player2.teleport(blackLocation);
         }
     }
-    private void initializeBoard() {
-        for (int row = 0; row < 6; row++) {
-            for (int col = 0; col < 8; col++) {
-                board[row][col] = null;
-            }
-        }
-        for (int col = 0; col < 6; col++) {
-            board[col][1] = new ChessPiece(ChessPieceType.PAWN, true);
-            board[col][6] = new ChessPiece(ChessPieceType.PAWN, false);
-        }
-
-        List<Integer> positions = IntStream.range(0, 6).boxed().collect(Collectors.toList());
-        Collections.shuffle(positions);
-
-        ChessPieceType[] layout = new ChessPieceType[6];
-
-        int rook1 = positions.get(0);
-        int king  = positions.get(1);
-        int rook2 = positions.get(2);
-
-        List<Integer> sorted = Arrays.asList(rook1, king, rook2);
-        Collections.sort(sorted);
-        rook1 = sorted.get(0);
-        king  = sorted.get(1);
-        rook2 = sorted.get(2);
-
-        layout[rook1] = ChessPieceType.ROOK;
-        layout[king]  = ChessPieceType.KING;
-        layout[rook2] = ChessPieceType.ROOK;
-
-        List<ChessPieceType> others = new ArrayList<>(List.of(
-                ChessPieceType.KNIGHT,
-                ChessPieceType.BISHOP,
-                ChessPieceType.BISHOP,
-                ChessPieceType.KNIGHT,
-                ChessPieceType.QUEEN
-        ));
-        Collections.shuffle(others);
-
-        int otherIndex = 0;
-        for (int i = 0; i < 6; i++) {
-            if (layout[i] == null) {
-                layout[i] = others.get(otherIndex++);
-            }
-        }
-        for (int row = 0; row < 6; row++) {
-            board[row][0] = new ChessPiece(layout[row], true);
-            board[5 - row][7] = new ChessPiece(layout[row], false);
-        }
-        updateBoards();
-    }
     private void updateBoards() {
         player1Board.clear();
         player2Board.clear();
@@ -330,6 +282,8 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
                 }
             }
         }
+        applyChessModels(player1Board, getPlayer1());
+        applyChessModels(player2Board, getPlayer2());
         addNavigationButtons();
     }
     private void addNavigationButtons() {
@@ -376,7 +330,7 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         return item;
     }
-    private ItemStack createPieceItem(ChessPiece piece, int row, int col) {
+    private ItemStack createPieceItem(ChessBoard.Piece piece, int row, int col) {
         Material material = getChessPieceMaterial(piece);
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
@@ -384,6 +338,8 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
         List<String> lore = new ArrayList<>();
         lore.add("§7Position: " + getPositionName(row, col));
         meta.setLore(lore);
+        meta.getPersistentDataContainer().set(modelKey(), org.bukkit.persistence.PersistentDataType.STRING,
+                "chess_" + (piece.isWhite() ? "white_" : "black_") + piece.getType().name().toLowerCase());
         meta.setUnbreakable(true);
         meta.addEnchant(Enchantment.UNBREAKING, 1, true);
         meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
@@ -392,7 +348,41 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
         item.setItemMeta(meta);
         return item;
     }
-    private ItemStack createSelectedPieceItem(ChessPiece piece, int row, int col) {
+
+    /**
+     * Key under which a piece item remembers the name of its resource pack model.
+     */
+    private NamespacedKey modelKey() {
+        return new NamespacedKey(plugin, "chess_model");
+    }
+
+    /**
+     * Give the pieces of a board their picture (item model of the resource pack) when the viewer has the pack;
+     * other players keep the vanilla items.
+     *
+     * @param inventory Board of the player
+     * @param viewer    Owner of the board
+     */
+    private void applyChessModels(Inventory inventory, Player viewer) {
+        if (viewer == null || !plugin.getRoleCardManager().hasPack(viewer)) {
+            return;
+        }
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack item = inventory.getItem(slot);
+            if (item == null || !item.hasItemMeta()) {
+                continue;
+            }
+            ItemMeta meta = item.getItemMeta();
+            String model = meta.getPersistentDataContainer().get(modelKey(), org.bukkit.persistence.PersistentDataType.STRING);
+            if (model != null) {
+                ItemStack copy = item.clone();
+                meta.setItemModel(new NamespacedKey("ngnl", model));
+                copy.setItemMeta(meta);
+                inventory.setItem(slot, copy);
+            }
+        }
+    }
+    private ItemStack createSelectedPieceItem(ChessBoard.Piece piece, int row, int col) {
         ItemStack item = createPieceItem(piece, row, col);
         ItemMeta meta = item.getItemMeta();
         List<String> lore = meta.getLore();
@@ -420,7 +410,7 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
         item.setItemMeta(meta);
         return item;
     }
-    private ItemStack createPossibleMoveWithPieceItem(ChessPiece piece, int row, int col) {
+    private ItemStack createPossibleMoveWithPieceItem(ChessBoard.Piece piece, int row, int col) {
         ItemStack item = createPieceItem(piece, row, col);
         ItemMeta meta = item.getItemMeta();
         List<String> lore = meta.getLore();
@@ -451,7 +441,7 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
         item.setItemMeta(meta);
         return item;
     }
-    private Material getChessPieceMaterial(ChessPiece piece) {
+    private Material getChessPieceMaterial(ChessBoard.Piece piece) {
         if (piece.isWhite()) {
             switch (piece.getType()) {
                 case PAWN: return Material.WHITE_CANDLE;
@@ -551,22 +541,20 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
             player2.playSound(player2.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, isPlayerTurn ? 1.5f : 1.0f);
         }
 
-        checkGameEndConditions();
     }
     private void sendInstructions() {
         Player player1 = getPlayer1();
         Player player2 = getPlayer2();
 
         String instructions =
-                "&6=== Modified Chess GUI Instructions ===\n" +
-                        "&fThis is a 6x8 freestyle chess game with a horizontal board.\n" +
-                        "&fEach side has 6 pawns, 1 king 2 rooks, and randomly max 2 knights, max 2 bishop and max 1 queen.\n" +
-                        "&fWhite (Player 1) moves first.\n" +
-                        "&fYou have 15 seconds to make each move.\n" +
-                        "&f- First click on a piece to select it\n" +
-                        "&f- Then click on a highlighted square to move\n" +
-                        "&fPossible moves will be highlighted in green.\n" +
-                        "&fThe selected piece will be highlighted in yellow.\n";
+                "&6=== Mental Chess : échecs 6x8 ===\n" +
+                        "&fChaque camp a 6 pions, 1 roi entre 2 tours, et au hasard 2 cavaliers, 2 fous et 1 dame.\n" +
+                        "&fLes blancs (joueur 1) jouent en premier. Tu as 15 secondes par coup.\n" +
+                        "&f- Clique sur une pièce, puis sur une case en surbrillance verte.\n" +
+                        "&f- Un coup qui laisse ton roi en échec est impossible : l'échec et mat gagne la partie.\n" +
+                        "&f- &eRoque&f : sélectionne ton roi puis clique sur ta tour (roi en b ou e, tour de l'autre côté).\n" +
+                        "&f- Prise en passant autorisée. Un pion arrivé au bout est promu au hasard (tour, fou, cavalier ou dame).\n" +
+                        "&f- Pat ou matériel insuffisant : le joueur avec le plus de matériel gagne.\n";
 
         if (player1 != null) {
             MessageUtil.sendMessage(player1, instructions);
@@ -577,103 +565,6 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
             MessageUtil.sendMessage(player2, instructions);
             MessageUtil.sendMessage(player2, "&fYou are playing as &0Black&f.");
         }
-    }
-    private void calculateLinearMoves(int row, int col, boolean isWhite, int rowOffset, int colOffset) {
-        int newRow = row + rowOffset;
-        int newCol = col + colOffset;
-
-        while (newRow >= 0 && newRow < 6 && newCol >= 0 && newCol < 8) {
-            if (board[newRow][newCol] == null) {
-                possibleMoves.add(getPositionName(newRow, newCol));
-            } else {
-                if (board[newRow][newCol].isWhite() != isWhite) {
-                    possibleMoves.add(getPositionName(newRow, newCol));
-                }
-                break;
-            }
-            newRow += rowOffset;
-            newCol += colOffset;
-        }
-    }
-    private void executeMove(int fromRow, int fromCol, int toRow, int toCol) {
-        ChessPiece piece = board[fromRow][fromCol];
-        boolean isCapture = board[toRow][toCol] != null;
-
-        String pieceType = piece.getType().name();
-        String fromPos = getPositionName(fromRow, fromCol);
-        String toPos = getPositionName(toRow, toCol);
-        moveHistory.add(pieceType + ": " + fromPos + "->" + toPos + (isCapture ? " (Capture)" : ""));
-
-        board[fromRow][fromCol] = null;
-        board[toRow][toCol] = piece;
-        selectedRow = -1;
-        selectedCol = -1;
-        possibleMoves.clear();
-
-        checkPawnPromotion(toRow, toCol, piece);
-        updateBoards();
-    }
-    private void checkPawnPromotion(int row, int col, ChessPiece piece) {
-        List<ChessPieceType> promotionPossibility = new ArrayList<>(List.of(
-                ChessPieceType.BISHOP,
-                ChessPieceType.KNIGHT,
-                ChessPieceType.ROOK,
-                ChessPieceType.QUEEN
-        ));
-        Collections.shuffle(promotionPossibility);
-
-        if (piece.getType() != ChessPieceType.PAWN) {
-            return;
-        }
-
-        if ((piece.isWhite() && col == 7) || (!piece.isWhite() && col == 0)) {
-            board[row][col] = new ChessPiece(promotionPossibility.get(0), piece.isWhite());
-
-            Player player = piece.isWhite() ? getPlayer1() : getPlayer2();
-            if (player != null) {
-                MessageUtil.sendMessage(player, "&6Your pawn has been promoted to a" + board[row][col].getType().name() + "!");
-                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
-            }
-        }
-    }
-    private boolean checkVictoryConditions(boolean isWhitePlayer) {
-        boolean kingFound = false;
-
-        for (int row = 0; row < 6; row++) {
-            for (int col = 0; col < 8; col++) {
-                if (board[row][col] != null &&
-                        board[row][col].getType() == ChessPieceType.KING &&
-                        board[row][col].isWhite() != isWhitePlayer) {
-                    kingFound = true;
-                    break;
-                }
-            }
-            if (kingFound) break;
-        }
-
-        if (!kingFound) {
-            UUID winnerId = isWhitePlayer ? player1UUID : player2UUID;
-
-            Player winner = isWhitePlayer ? getPlayer1() : getPlayer2();
-            Player loser = isWhitePlayer ? getPlayer2() : getPlayer1();
-
-            if (winner != null) {
-                MessageUtil.sendMessage(winner, "&aYou have captured the opponent's king! You win!");
-                winner.playSound(winner.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
-            }
-
-            if (loser != null) {
-                MessageUtil.sendMessage(loser, "&cYour king has been captured! You lose!");
-                loser.playSound(loser.getLocation(), Sound.ENTITY_BLAZE_DEATH, 1.0f, 0.5f);
-            }
-            endGame(winnerId);
-            return true;
-        }
-
-        return false;
-    }
-    private void checkGameEndConditions() {
-        // TODO, mais on veut que checkmate donc hassoul
     }
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
@@ -758,7 +649,11 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
                 player.playSound(player.getLocation(), Sound.BLOCK_STONE_BUTTON_CLICK_OFF, 1.0f, 1.0f);
                 return;
             }
-            if (board[row][col] != null) {
+            boolean castling = possibleMoves.contains(targetPos) && board[row][col] != null
+                    && board[selectedRow][selectedCol] != null
+                    && board[selectedRow][selectedCol].getType() == ChessBoard.PieceType.KING
+                    && board[row][col].getType() == ChessBoard.PieceType.ROOK;
+            if (board[row][col] != null && !castling) {
                 boolean isWhitePiece = board[row][col].isWhite();
                 if ((isWhitePlayer && isWhitePiece) || (!isWhitePlayer && !isWhitePiece)) {
                     selectedRow = row;
@@ -767,18 +662,13 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
                     calculatePossibleMoves(row, col, board[row][col]);
                     updateBoards();
                     player.playSound(player.getLocation(), Sound.BLOCK_STONE_BUTTON_CLICK_ON, 1.0f, 1.2f);
-                    MessageUtil.sendMessage(player, "&6Selected new piece at " + getPositionName(row, col) + ". Now choose a destination.");
+                    MessageUtil.sendMessage(player, "&6Pièce sélectionnée en " + getPositionName(row, col) + ". Choisis une destination.");
                     return;
                 }
             }
             if (possibleMoves.contains(targetPos)) {
-                executeMove(selectedRow, selectedCol, row, col);
-                boolean isCapture = board[row][col] != null;
-                if (isCapture) {
-                    player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.0f, 1.0f);
-                } else {
-                    player.playSound(player.getLocation(), Sound.BLOCK_WOOD_PLACE, 1.0f, 1.0f);
-                }
+                boolean isCapture = executeMove(selectedRow, selectedCol, row, col);
+                player.playSound(player.getLocation(), isCapture ? Sound.ENTITY_PLAYER_ATTACK_SWEEP : Sound.BLOCK_WOOD_PLACE, 1.0f, 1.0f);
                 if (checkVictoryConditions(isWhitePlayer)) {
                     return;
                 }
@@ -888,29 +778,132 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
     /**
      * Calculate possible moves for a king
      */
-    private void calculateKingMoves(int row, int col, boolean isWhite) {
-        // All adjacent squares (8 directions)
-        for (int rowOffset = -1; rowOffset <= 1; rowOffset++) {
-            for (int colOffset = -1; colOffset <= 1; colOffset++) {
-                // Skip the current position
-                if (rowOffset == 0 && colOffset == 0) {
-                    continue;
-                }
+    /**
+     * Create the random starting position (king between the two rooks) and show it.
+     */
+    private void initializeBoard() {
+        engine = ChessBoard.randomStart(new Random());
+        board = engine.squares();
+        updateBoards();
+    }
 
-                int newRow = row + rowOffset;
-                int newCol = col + colOffset;
+    /**
+     * Fill the highlighted squares with the legal moves of a piece (moves that leave the own king in check
+     * are never offered). For a castling move the highlighted square is the rook to castle with.
+     *
+     * @param row   File of the piece
+     * @param col   Rank of the piece
+     * @param piece The piece
+     */
+    private void calculatePossibleMoves(int row, int col, ChessBoard.Piece piece) {
+        possibleMoves.clear();
+        for (ChessBoard.Move move : engine.legalMoves(row, col)) {
+            possibleMoves.add(getPositionName(move.toRow(), move.toCol()));
+        }
+    }
 
-                // Check if the position is on the board
-                if (newRow >= 0 && newRow < 6 && newCol >= 0 && newCol < 8) {
-                    // If the position is empty or has an enemy piece, it's a valid move
-                    if (board[newRow][newCol] == null || board[newRow][newCol].isWhite() != isWhite) {
-                        possibleMoves.add(getPositionName(newRow, newCol));
-                    }
-                }
+    /**
+     * Play a legal move chosen by the current player and announce special moves.
+     *
+     * @param fromRow File of the moving piece
+     * @param fromCol Rank of the moving piece
+     * @param toRow   File of the destination (the rook for a castling move)
+     * @param toCol   Rank of the destination
+     * @return True if the move was an actual capture
+     */
+    private boolean executeMove(int fromRow, int fromCol, int toRow, int toCol) {
+        ChessBoard.Move move = engine.findMove(fromRow, fromCol, toRow, toCol);
+        ChessBoard.Piece piece = board[fromRow][fromCol];
+        if (move == null || piece == null) {
+            return false;
+        }
+        List<ChessBoard.PieceType> promotions = new ArrayList<>(List.of(ChessBoard.PieceType.BISHOP,
+                ChessBoard.PieceType.KNIGHT, ChessBoard.PieceType.ROOK, ChessBoard.PieceType.QUEEN));
+        Collections.shuffle(promotions);
+        String fromPos = getPositionName(fromRow, fromCol);
+        ChessBoard.Outcome outcome = engine.apply(move, promotions.get(0));
+        String description = outcome.castle() ? "0-0 (roque)" : fromPos + "->" + getPositionName(toRow, toCol);
+        moveHistory.add(piece.getType().name() + ": " + description + (outcome.capture() ? " (Capture)" : ""));
+        selectedRow = -1;
+        selectedCol = -1;
+        possibleMoves.clear();
+
+        if (outcome.promoted()) {
+            Player player = piece.isWhite() ? getPlayer1() : getPlayer2();
+            if (player != null) {
+                MessageUtil.sendMessage(player, "&6Ton pion est promu en " + outcome.promotedTo().name() + " !");
+                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
             }
         }
+        updateBoards();
+        return outcome.capture();
+    }
 
-        // TODO: Add castling logic if implementing advanced rules
+    /**
+     * After a move: announce a check, and end the game on checkmate. Stalemate and insufficient material cannot
+     * give a winner, so the player with more material wins (then the winner of the PvP).
+     *
+     * @param moverIsWhite True if white has just played
+     * @return True if the game is over
+     */
+    private boolean checkVictoryConditions(boolean moverIsWhite) {
+        boolean opponentWhite = !moverIsWhite;
+        Player mover = moverIsWhite ? getPlayer1() : getPlayer2();
+        Player opponent = opponentWhite ? getPlayer1() : getPlayer2();
+        UUID moverId = moverIsWhite ? player1UUID : player2UUID;
+
+        if (engine.isCheckmate(opponentWhite)) {
+            if (mover != null) {
+                MessageUtil.sendMessage(mover, "&aÉchec et mat ! Tu gagnes !");
+                mover.playSound(mover.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
+            }
+            if (opponent != null) {
+                MessageUtil.sendMessage(opponent, "&cÉchec et mat ! Tu perds !");
+                opponent.playSound(opponent.getLocation(), Sound.ENTITY_BLAZE_DEATH, 1.0f, 0.5f);
+            }
+            endGame(moverId);
+            return true;
+        }
+        if (engine.isStalemate(opponentWhite) || engine.isInsufficientMaterial()) {
+            UUID winner = decideDrawWinner();
+            broadcast("&ePartie nulle (pat ou matériel insuffisant) : le joueur avec le plus de matériel gagne.");
+            endGame(winner);
+            return true;
+        }
+        if (engine.isInCheck(opponentWhite)) {
+            if (opponent != null) {
+                MessageUtil.sendMessage(opponent, "&c&lÉchec ! &7Protège ton roi.");
+                opponent.playSound(opponent.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6f, 1.4f);
+            }
+            if (mover != null) {
+                MessageUtil.sendMessage(mover, "&eÉchec !");
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Winner of a drawn position: more material wins, otherwise the winner of the PvP.
+     *
+     * @return UUID of the winner
+     */
+    private UUID decideDrawWinner() {
+        int white = engine.material(true);
+        int black = engine.material(false);
+        if (white != black) {
+            return white > black ? player1UUID : player2UUID;
+        }
+        return player1WonPvP ? player1UUID : player2UUID;
+    }
+
+    /**
+     * Send a message to both players.
+     *
+     * @param message Message with colour codes
+     */
+    private void broadcast(String message) {
+        MessageUtil.sendMessage(getPlayer1(), message);
+        MessageUtil.sendMessage(getPlayer2(), message);
     }
 
     @Override
@@ -973,151 +966,5 @@ public class ChessMiniGame extends MiniGameBase implements Listener {
         SETUP,
         PLAYING,
         ENDED
-    }
-    private static class ChessPiece {
-        private final ChessPieceType type;
-        private final boolean white;
-
-        /**
-         * Constructor
-         */
-        public ChessPiece(ChessPieceType type, boolean white) {
-            this.type = type;
-            this.white = white;
-        }
-
-        /**
-         * Get the piece type
-         */
-        public ChessPieceType getType() {
-            return type;
-        }
-
-        /**
-         * Check if the piece is white
-         */
-        public boolean isWhite() {
-            return white;
-        }
-
-        /**
-         * Get the symbol for the piece
-         */
-        public String getSymbol() {
-            switch (type) {
-                case PAWN: return "P";
-                case ROOK: return "R";
-                case KNIGHT: return "N";
-                case BISHOP: return "B";
-                case QUEEN: return "Q";
-                case KING: return "K";
-                default: return "?";
-            }
-        }
-    }
-    private enum ChessPieceType {
-        PAWN,
-        ROOK,
-        KNIGHT,
-        BISHOP,
-        QUEEN,
-        KING
-    }
-    private void calculatePawnMoves(int row, int col, boolean isWhite) {
-        int direction = isWhite ? 1 : -1;
-
-        int newCol = col + direction;
-        if (newCol >= 0 && newCol < 8 && board[row][newCol] == null) {
-            possibleMoves.add(getPositionName(row, newCol));
-
-            if ((isWhite && col == 1) || (!isWhite && col == 6)) {
-                int doubleCol = col + (2 * direction);
-                if (doubleCol >= 0 && doubleCol < 8 && board[row][doubleCol] == null) {
-                    possibleMoves.add(getPositionName(row, doubleCol));
-                }
-            }
-        }
-
-        for (int rowOffset : new int[]{-1, 1}) {
-            int newRow = row + rowOffset;
-            if (newRow >= 0 && newRow < 6 && newCol >= 0 && newCol < 8) {
-                if (board[newRow][newCol] != null && board[newRow][newCol].isWhite() != isWhite) {
-                    possibleMoves.add(getPositionName(newRow, newCol));
-                }
-            }
-        }
-    }
-    private void calculateRookMoves(int row, int col, boolean isWhite) {
-        // Horizontal and vertical directions
-        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-        for (int[] dir : directions) {
-            calculateLinearMoves(row, col, isWhite, dir[0], dir[1]);
-        }
-    }
-    private void calculateKnightMoves(int row, int col, boolean isWhite) {
-        // All possible knight moves
-        int[][] offsets = {
-                {1, 2}, {2, 1}, {2, -1}, {1, -2},
-                {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}
-        };
-
-        for (int[] offset : offsets) {
-            int newRow = row + offset[0];
-            int newCol = col + offset[1];
-
-            // Check if the position is on the board
-            if (newRow >= 0 && newRow < 6 && newCol >= 0 && newCol < 8) {
-                // If the position is empty or has an enemy piece, it's a valid move
-                if (board[newRow][newCol] == null || board[newRow][newCol].isWhite() != isWhite) {
-                    possibleMoves.add(getPositionName(newRow, newCol));
-                }
-            }
-        }
-    }
-    private void calculateBishopMoves(int row, int col, boolean isWhite) {
-        // Diagonal directions
-        int[][] directions = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
-
-        for (int[] dir : directions) {
-            calculateLinearMoves(row, col, isWhite, dir[0], dir[1]);
-        }
-    }
-    private void calculateQueenMoves(int row, int col, boolean isWhite) {
-        // Combine rook and bishop moves
-        calculateRookMoves(row, col, isWhite);
-        calculateBishopMoves(row, col, isWhite);
-    }
-    private void calculatePossibleMoves(int row, int col, ChessPiece piece) {
-        possibleMoves.clear();
-
-        // Calculate moves based on piece type
-        switch (piece.getType()) {
-            case PAWN:
-                calculatePawnMoves(row, col, piece.isWhite());
-                break;
-
-            case ROOK:
-                calculateRookMoves(row, col, piece.isWhite());
-                break;
-
-            case KNIGHT:
-                calculateKnightMoves(row, col, piece.isWhite());
-                break;
-
-            case BISHOP:
-                calculateBishopMoves(row, col, piece.isWhite());
-                break;
-
-            case QUEEN:
-                calculateQueenMoves(row, col, piece.isWhite());
-                break;
-
-            case KING:
-                calculateKingMoves(row, col, piece.isWhite());
-                break;
-        }
-
-
     }
 }

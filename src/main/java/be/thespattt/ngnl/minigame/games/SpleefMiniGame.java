@@ -28,12 +28,14 @@ import org.bukkit.util.Vector;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
-// Working
-// TODO : Put the mode to Best of 3 &
+// Best of three: the first player to win two rounds wins the mini-game.
 public class SpleefMiniGame extends MiniGameBase implements Listener {
     private int player1Score = 0;
     private int player2Score = 0;
     private boolean roundActive = false;
+    private static final int ROUNDS_TO_WIN = 2;
+    private static final long NEXT_ROUND_DELAY_TICKS = 60L;
+    private int round = 0;
     private final Map<UUID, ItemStack[]> playerInventories = new HashMap<>();
     private final Map<UUID, ItemStack[]> playerArmorContents = new HashMap<>();
     private final Map<UUID, GameMode> playerGameModes = new HashMap<>();
@@ -302,8 +304,8 @@ public class SpleefMiniGame extends MiniGameBase implements Listener {
         if (player2 != null) player2.teleport(center.clone().add(4, 2, 0));
 
         roundActive = true;
-        MessageUtil.sendMessage(player1, "&6Spleef Mini-Game: Best of Three! Make your opponent fall!");
-        MessageUtil.sendMessage(player2, "&6Spleef Mini-Game: Best of Three! Make your opponent fall!");
+        MessageUtil.sendMessage(player1, "&6Spleef - Meilleur des 3 ! Fais tomber ton adversaire dans l'eau !");
+        MessageUtil.sendMessage(player2, "&6Spleef - Meilleur des 3 ! Fais tomber ton adversaire dans l'eau !");
     }
 
     @EventHandler
@@ -329,34 +331,57 @@ public class SpleefMiniGame extends MiniGameBase implements Listener {
         return player.getUniqueId().equals(player1UUID) || player.getUniqueId().equals(player2UUID);
     }
 
+    /**
+     * A participant touched the water: the other one wins the round (best of three).
+     * The round is closed immediately so the many move events fired while falling count only once.
+     *
+     * @param player Player who fell
+     */
     private void handlePlayerFell(Player player) {
-        if (player.getUniqueId().equals(player1UUID)) {
-            player2Score++;
-            MessageUtil.sendMessage(player, "&cYou fell! Your opponent won the round.");
-            MessageUtil.sendMessage(getPlayer2(), "&aYour opponent fell! You won the round.");
-        } else if (player.getUniqueId().equals(player2UUID)) {
-            player1Score++;
-            MessageUtil.sendMessage(player, "&cYou fell! Your opponent won the round.");
-            MessageUtil.sendMessage(getPlayer1(), "&aYour opponent fell! You won the round.");
+        if (!roundActive || !isActive) {
+            return;
         }
+        roundActive = false;
+        boolean firstFell = player.getUniqueId().equals(player1UUID);
+        if (firstFell) {
+            player2Score++;
+        } else {
+            player1Score++;
+        }
+        Player winner = firstFell ? getPlayer2() : getPlayer1();
+        MessageUtil.sendMessage(player, "&cTu es tombé ! Ton adversaire gagne la manche. &7(" + player1Score + " - " + player2Score + ")");
+        MessageUtil.sendMessage(winner, "&aTon adversaire est tombé ! Tu gagnes la manche. &7(" + player1Score + " - " + player2Score + ")");
         checkGameEnd();
     }
 
+    /**
+     * End the mini-game when a player has won two rounds, otherwise start the next round after a short pause.
+     */
     private void checkGameEnd() {
-        if (player1Score >= 2) endGame(player1UUID);
-        else if (player2Score >= 2) endGame(player2UUID);
-        else startNewRound();
+        if (player1Score >= ROUNDS_TO_WIN) {
+            endGame(player1UUID);
+        } else if (player2Score >= ROUNDS_TO_WIN) {
+            endGame(player2UUID);
+        } else {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (isActive) {
+                    startNewRound();
+                }
+            }, NEXT_ROUND_DELAY_TICKS);
+        }
     }
 
+    /**
+     * Rebuild the arena and start the next round.
+     */
     private void startNewRound() {
         roundActive = false;
+        round++;
         setupSpleefArena();
 
-        Player player1 = getPlayer1();
-        Player player2 = getPlayer2();
-
-        MessageUtil.sendMessage(player1, "&eNew round! " + player1Score + " - " + player2Score);
-        MessageUtil.sendMessage(player2, "&eNew round! " + player1Score + " - " + player2Score);
+        String message = "&eManche " + round + " / 3 &7(" + player1Score + " - " + player2Score + ")";
+        MessageUtil.sendMessage(getPlayer1(), message);
+        MessageUtil.sendMessage(getPlayer2(), message);
     }
 
     @Override

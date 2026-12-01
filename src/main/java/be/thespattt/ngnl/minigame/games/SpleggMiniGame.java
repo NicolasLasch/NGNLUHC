@@ -21,16 +21,18 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
-// Working
-// TODO : Find a suitable arena for the splegg & put the eggs go trough player because atm it doesn't and hard sometimes to break a bloc
+// Eggs fly fast and straight and pass through players; the arena is a small two-floor sealed tower above a water basin.
 public class SpleggMiniGame extends MiniGameBase implements Listener {
     private boolean gameActive = false;
     private final Map<UUID, ItemStack[]> playerInventories = new HashMap<>();
     private final Map<UUID, ItemStack[]> playerArmorContents = new HashMap<>();
     private final Map<Location, Integer> blockHealth = new HashMap<>();
     private Location arenaCenter;
-    private int arenaSize = 12;
-    private int arenaLayers = 3;
+    private int arenaSize = 8;
+    private int arenaLayers = 2;
+    private static final int LAYER_SPACING = 5;
+    private static final double EGG_SPEED = 2.4;
+    private static final long EGG_LIFETIME_TICKS = 50L;
     private int eggRefillTask = -1;
 
     public SpleggMiniGame(NoGameNoLife plugin, UUID player1UUID, UUID player2UUID, boolean player1WonPvP) {
@@ -120,59 +122,85 @@ public class SpleggMiniGame extends MiniGameBase implements Listener {
         return chunksToLoad;
     }
 
+    /**
+     * Build the arena: a sealed tower of two stone floors above a water basin, closed by glass walls and an
+     * invisible ceiling. Everything is placed without physics updates so nothing can flow or fall.
+     *
+     * @param world  Mini-game world
+     * @param center Centre of the top floor
+     */
     private void buildArena(World world, Location center) {
-        int centerX = center.getBlockX();
-        int centerY = center.getBlockY();
-        int centerZ = center.getBlockZ();
-
-        // Build each layer
+        blockHealth.clear();
+        int bottom = -LAYER_SPACING * arenaLayers;
+        clearVolume(world, center, bottom - 2, 8);
+        buildBasin(world, center, bottom);
         for (int layer = 0; layer < arenaLayers; layer++) {
-            int layerY = centerY - (layer * 3);
-            buildLayer(world, centerX, layerY, centerZ);
+            buildFloor(world, center, -LAYER_SPACING * layer);
         }
-
-        // Build water layer at the bottom
-        buildWaterLayer(world, centerX, centerY - (arenaLayers * 3) + 1, centerZ);
+        buildWalls(world, center, bottom + 1, 5);
     }
 
-    private void buildLayer(World world, int centerX, int layerY, int centerZ) {
-        buildFloor(world, centerX, layerY, centerZ);
-        buildWalls(world, centerX, layerY, centerZ);
+    /**
+     * Set a block relative to the arena centre, without physics.
+     */
+    private void setBlock(World world, Location center, int dx, int dy, int dz, Material material) {
+        world.getBlockAt(center.getBlockX() + dx, center.getBlockY() + dy, center.getBlockZ() + dz).setType(material, false);
     }
 
-    private void buildFloor(World world, int centerX, int layerY, int centerZ) {
-        for (int x = -arenaSize; x <= arenaSize; x++) {
-            for (int z = -arenaSize; z <= arenaSize; z++) {
-                if (Math.abs(x) <= arenaSize && Math.abs(z) <= arenaSize) {
-                    Block block = world.getBlockAt(centerX + x, layerY, centerZ + z);
-                    block.setType(Material.STONE);
-                    blockHealth.put(block.getLocation(), 3);
+    /**
+     * Empty the volume of the arena (and a margin) from a previous game.
+     */
+    private void clearVolume(World world, Location center, int minY, int maxY) {
+        int range = arenaSize + 1;
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    setBlock(world, center, x, y, z, Material.AIR);
                 }
             }
         }
     }
 
-    private void buildWalls(World world, int centerX, int layerY, int centerZ) {
-        // Build glass walls around the arena
+    /**
+     * Water basin at the bottom of the tower: a stone floor and three layers of water.
+     */
+    private void buildBasin(World world, Location center, int bottom) {
         for (int x = -arenaSize; x <= arenaSize; x++) {
-            for (int y = 0; y <= 3; y++) {
-                world.getBlockAt(centerX + x, layerY + y, centerZ - arenaSize).setType(Material.GLASS);
-                world.getBlockAt(centerX + x, layerY + y, centerZ + arenaSize).setType(Material.GLASS);
-            }
-        }
-
-        for (int z = -arenaSize; z <= arenaSize; z++) {
-            for (int y = 0; y <= 3; y++) {
-                world.getBlockAt(centerX - arenaSize, layerY + y, centerZ + z).setType(Material.GLASS);
-                world.getBlockAt(centerX + arenaSize, layerY + y, centerZ + z).setType(Material.GLASS);
+            for (int z = -arenaSize; z <= arenaSize; z++) {
+                setBlock(world, center, x, bottom, z, Material.STONE_BRICKS);
+                for (int y = 1; y <= 3; y++) {
+                    setBlock(world, center, x, bottom + y, z, Material.WATER);
+                }
             }
         }
     }
 
-    private void buildWaterLayer(World world, int centerX, int y, int centerZ) {
+    /**
+     * One breakable floor: every block takes three egg hits (see handleBlockDamage).
+     */
+    private void buildFloor(World world, Location center, int y) {
+        for (int x = -arenaSize + 1; x <= arenaSize - 1; x++) {
+            for (int z = -arenaSize + 1; z <= arenaSize - 1; z++) {
+                setBlock(world, center, x, y, z, Material.STONE);
+                blockHealth.put(world.getBlockAt(center.getBlockX() + x, center.getBlockY() + y, center.getBlockZ() + z).getLocation(), 3);
+            }
+        }
+    }
+
+    /**
+     * Glass walls on the four sides from the basin to the top, and an invisible ceiling above the top floor.
+     */
+    private void buildWalls(World world, Location center, int fromY, int height) {
         for (int x = -arenaSize; x <= arenaSize; x++) {
             for (int z = -arenaSize; z <= arenaSize; z++) {
-                world.getBlockAt(centerX + x, y, centerZ + z).setType(Material.WATER);
+                boolean edge = Math.abs(x) == arenaSize || Math.abs(z) == arenaSize;
+                if (edge) {
+                    for (int y = fromY; y <= height; y++) {
+                        setBlock(world, center, x, y, z, Material.GLASS);
+                    }
+                } else {
+                    setBlock(world, center, x, height + 1, z, Material.BARRIER);
+                }
             }
         }
     }
@@ -181,8 +209,8 @@ public class SpleggMiniGame extends MiniGameBase implements Listener {
         Player player1 = getPlayer1();
         Player player2 = getPlayer2();
 
-        if (player1 != null) player1.teleport(arenaCenter.clone().add(-arenaSize / 2, 1, 0));
-        if (player2 != null) player2.teleport(arenaCenter.clone().add(arenaSize / 2, 1, 0));
+        if (player1 != null) player1.teleport(arenaCenter.clone().add(-arenaSize / 2.0 + 0.5, 1, 0.5));
+        if (player2 != null) player2.teleport(arenaCenter.clone().add(arenaSize / 2.0 + 0.5, 1, 0.5));
     }
 
     private void giveEggs() {
@@ -222,6 +250,8 @@ public class SpleggMiniGame extends MiniGameBase implements Listener {
 
         if (!isParticipant(shooter)) return;
 
+        makeEggFlyStraight(event.getEntity());
+
         // Immediately refill egg to maximum amount in the same slot
         Bukkit.getScheduler().runTask(plugin, () -> {
             ItemStack eggs = shooter.getInventory().getItem(0);
@@ -231,6 +261,22 @@ public class SpleggMiniGame extends MiniGameBase implements Listener {
                 shooter.getInventory().setItem(0, createEggStack());
             }
         });
+    }
+
+    /**
+     * Make an egg fast and gravity-free so it flies straight where the player aims, and remove it after a
+     * short lifetime so it never flies away forever.
+     *
+     * @param egg Egg just thrown
+     */
+    private void makeEggFlyStraight(org.bukkit.entity.Entity egg) {
+        egg.setGravity(false);
+        egg.setVelocity(egg.getVelocity().normalize().multiply(EGG_SPEED));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (egg.isValid()) {
+                egg.remove();
+            }
+        }, EGG_LIFETIME_TICKS);
     }
 
     private void startEggRefill() {
@@ -340,13 +386,18 @@ public class SpleggMiniGame extends MiniGameBase implements Listener {
 
         if (!(event.getEntity() instanceof Egg)) return;
 
-        if (event.getHitBlock() == null) return;
-
         if (!(event.getEntity().getShooter() instanceof Player)) return;
 
         Player shooter = (Player) event.getEntity().getShooter();
 
         if (!isParticipant(shooter)) return;
+
+        // Eggs pass through players: only blocks are hit, so the aim is never blocked by the opponent.
+        if (event.getHitEntity() != null) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event.getHitBlock() == null) return;
 
         Block hitBlock = event.getHitBlock();
 

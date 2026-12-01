@@ -204,9 +204,6 @@ public class MiniGameConfigScreen extends ConfigScreen {
                 case MEMORY_GAME:
                     material = Material.MAP;
                     break;
-                case ORACLE_CARD:
-                    material = Material.NETHER_STAR;
-                    break;
                 default:
                     material = Material.NETHER_STAR;
                     break;

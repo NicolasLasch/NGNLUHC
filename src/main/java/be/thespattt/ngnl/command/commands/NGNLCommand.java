@@ -71,6 +71,9 @@ public class NGNLCommand implements CommandExecutor, TabCompleter {
             case "info":
                 return handleInfo(sender);
 
+            case "minigame":
+                return handleMiniGame(sender, args);
+
             default:
                 MessageUtil.sendMessage(sender, "&cUnknown sub-command: " + args[0]);
                 sendHelp(sender);
@@ -232,6 +235,52 @@ public class NGNLCommand implements CommandExecutor, TabCompleter {
     }
 
     /**
+     * Handle the 'minigame' sub-command (admin tool to try a mini-game without playing a PvP):
+     * {@code /ngnl minigame <TYPE> <player1> <player2>} starts it, {@code /ngnl minigame end <player>} ends it.
+     *
+     * @param sender Command sender
+     * @param args   Command arguments
+     * @return True if handled
+     */
+    private boolean handleMiniGame(CommandSender sender, String[] args) {
+        if (!hasPermission(sender, "ngnl.admin")) {
+            return true;
+        }
+        if (args.length == 3 && args[1].equalsIgnoreCase("end")) {
+            Player target = org.bukkit.Bukkit.getPlayerExact(args[2]);
+            var game = target == null ? null : plugin.getMiniGameEngine().getPlayerMiniGame(target.getUniqueId());
+            if (game == null) {
+                MessageUtil.sendMessage(sender, "&cThis player is not in a mini-game.");
+            } else {
+                game.timeoutGame();
+                MessageUtil.sendMessage(sender, "&aMini-game ended.");
+            }
+            return true;
+        }
+        if (args.length != 4) {
+            MessageUtil.sendMessage(sender, "&cUsage: /ngnl minigame <TYPE> <player1> <player2>  |  /ngnl minigame end <player>");
+            MessageUtil.sendMessage(sender, "&7Types: " + java.util.Arrays.toString(be.thespattt.ngnl.minigame.MiniGameType.values()));
+            return true;
+        }
+        be.thespattt.ngnl.minigame.MiniGameType type;
+        try {
+            type = be.thespattt.ngnl.minigame.MiniGameType.valueOf(args[1].toUpperCase());
+        } catch (IllegalArgumentException exception) {
+            MessageUtil.sendMessage(sender, "&cUnknown mini-game: " + args[1]);
+            return true;
+        }
+        Player first = org.bukkit.Bukkit.getPlayerExact(args[2]);
+        Player second = org.bukkit.Bukkit.getPlayerExact(args[3]);
+        if (first == null || second == null || first.equals(second)) {
+            MessageUtil.sendMessage(sender, "&cTwo different online players are needed.");
+            return true;
+        }
+        boolean started = plugin.getMiniGameEngine().startTestGame(type, first, second);
+        MessageUtil.sendMessage(sender, started ? "&aMini-game " + type.getDisplayName() + " started (test: no hearts lost, no reward)." : "&cCould not start the mini-game.");
+        return true;
+    }
+
+    /**
      * Handle the 'settings' sub-command
      *
      * @param sender Command sender
@@ -244,10 +293,9 @@ public class NGNLCommand implements CommandExecutor, TabCompleter {
         }
 
         // If player, open settings GUI
-        if (sender instanceof Player && args.length == 1) {
-            // TODO: Implement settings GUI
-            MessageUtil.sendMessage(sender, "&aOpening settings GUI...");
-
+        if (sender instanceof Player player && args.length == 1) {
+            plugin.getConfigGUIManager().openMainScreen(player);
+            MessageUtil.sendMessage(player, "&aOpening the configuration menu...");
             return true;
         }
 
@@ -442,6 +490,7 @@ public class NGNLCommand implements CommandExecutor, TabCompleter {
         MessageUtil.sendMessage(sender, "&e/ngnl start &7- Start the game");
         MessageUtil.sendMessage(sender, "&e/ngnl stop &7- Stop the game");
         MessageUtil.sendMessage(sender, "&e/ngnl arena &7- Force start the arena phase");
+        MessageUtil.sendMessage(sender, "&e/ngnl minigame <TYPE> <p1> <p2> &7- Try a mini-game (admin)");
         MessageUtil.sendMessage(sender, "&e/ngnl roles &7- List all available roles");
         MessageUtil.sendMessage(sender, "&e/ngnl settings &7- Open settings GUI");
         MessageUtil.sendMessage(sender, "&e/ngnl settings <setting> <value> &7- Change a setting");

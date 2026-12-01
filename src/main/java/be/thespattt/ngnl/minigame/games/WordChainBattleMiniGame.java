@@ -14,20 +14,13 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import be.thespattt.ngnl.util.WordDictionary;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 // Working
-// TODO : Fix the word check system because atm all worked :p
+// Words are checked against the bundled French dictionary (util/WordDictionary), accents and case are ignored.
 public class WordChainBattleMiniGame extends MiniGameBase implements Listener {
 
     private enum GamePhase {
@@ -55,10 +48,8 @@ public class WordChainBattleMiniGame extends MiniGameBase implements Listener {
     private final int GAME_DURATION = 3600; // 3 minutes in ticks
     private final int TURN_TIME = 30; // 30 seconds per turn
     private final int MAX_ERRORS = 3;
-    private Map<String, Boolean> validWordsCache = new ConcurrentHashMap<>();
+    private WordDictionary dictionary;
 
-    // Basic English dictionary for validation
-    private final Set<String> validWords = new HashSet<>();
 
     public WordChainBattleMiniGame(NoGameNoLife plugin, UUID player1UUID, UUID player2UUID, boolean player1WonPvP) {
         super(plugin, player1UUID, player2UUID, MiniGameType.WORD_CHAIN_BATTLE, player1WonPvP);
@@ -77,13 +68,11 @@ public class WordChainBattleMiniGame extends MiniGameBase implements Listener {
         setupArenaAndStart();
     }
 
+    /**
+     * Load the bundled French dictionary (shared by every game of the server run).
+     */
     private void initializeDictionary() {
-        // We don't need to load a huge dictionary anymore!
-        // Just initialize the cache for API responses
-        validWordsCache = new ConcurrentHashMap<>();
-
-        MessageUtil.sendMessage(getPlayer1(), "§aDictionary: Using live API validation");
-        MessageUtil.sendMessage(getPlayer2(), "§aDictionary: Using live API validation");
+        dictionary = WordDictionary.load(plugin);
     }
 
     private void setupArenaAndStart() {
@@ -228,13 +217,13 @@ public class WordChainBattleMiniGame extends MiniGameBase implements Listener {
 
     private void sendGameInstructions() {
         String instructions =
-                "§6=== Word Chain Battle Instructions ===\n" +
-                        "§fCreate a word chain where each word starts with the last letter of the previous word!\n" +
-                        "§fYou have §e30 seconds §fper turn to type a valid word.\n" +
-                        "§fMake §c3 errors §fand you're eliminated!\n" +
-                        "§fWords must be at least §e3 letters §flong and cannot be repeated.\n" +
-                        "§fExample: CAT → TIGER → RABBIT → TABLE\n" +
-                        "§fType your word in chat when it's your turn!";
+                "§6=== Word Chain Battle ===\n" +
+                        "§fEnchaîne des mots français : chaque mot commence par la dernière lettre du précédent !\n" +
+                        "§fTu as §e30 secondes §fpar tour pour écrire un mot valide.\n" +
+                        "§f§c3 erreurs §fet tu es éliminé !\n" +
+                        "§fLes mots font au moins §e3 lettres§f, doivent exister (dictionnaire) et ne peuvent pas être répétés.\n" +
+                        "§fExemple : CHAT → TABLE → ELEPHANT → TIGRE\n" +
+                        "§fÉcris ton mot dans le chat quand c'est ton tour (les accents sont facultatifs) !";
 
         MessageUtil.sendMessage(getPlayer1(), instructions);
         MessageUtil.sendMessage(getPlayer2(), instructions);
@@ -278,9 +267,9 @@ public class WordChainBattleMiniGame extends MiniGameBase implements Listener {
         usedWords.add(startWord.toLowerCase());
         currentLastLetter = startWord.substring(startWord.length() - 1).toLowerCase();
 
-        MessageUtil.sendMessage(getPlayer1(), "§6Starting word: §e" + startWord.toUpperCase());
-        MessageUtil.sendMessage(getPlayer2(), "§6Starting word: §e" + startWord.toUpperCase());
-        MessageUtil.sendMessage(getPlayer1(), "§aYour turn! Type a word starting with §e'" + currentLastLetter.toUpperCase() + "'");
+        MessageUtil.sendMessage(getPlayer1(), "§6Mot de départ : §e" + startWord.toUpperCase());
+        MessageUtil.sendMessage(getPlayer2(), "§6Mot de départ : §e" + startWord.toUpperCase());
+        MessageUtil.sendMessage(getPlayer1(), "§aÀ toi ! Écris un mot qui commence par §e'" + currentLastLetter.toUpperCase() + "'");
         MessageUtil.sendMessage(getPlayer2(), "§7Wait for your turn...");
 
         startTurnTimer();
@@ -288,7 +277,7 @@ public class WordChainBattleMiniGame extends MiniGameBase implements Listener {
     }
 
     private String getRandomStartWord() {
-        String[] startWords = {"WORD", "GAME", "BATTLE", "MAGIC", "POWER", "LIGHT", "WATER", "FIRE"};
+        String[] startWords = {"magie", "combat", "lumiere", "dragon", "chateau", "victoire", "partie", "pouvoir"};
         return startWords[ThreadLocalRandom.current().nextInt(startWords.length)];
     }
 
@@ -390,150 +379,39 @@ public class WordChainBattleMiniGame extends MiniGameBase implements Listener {
         Player player = Bukkit.getPlayer(playerUUID);
         if (player == null) return;
 
-        // Use async validation instead of sync
-        validateWord(playerUUID, word.toLowerCase());
+        validateWord(playerUUID, WordDictionary.normalize(word));
     }
 
     private void validateWord(UUID playerUUID, String word) {
         Player player = Bukkit.getPlayer(playerUUID);
         if (player == null) return;
 
-        // Basic validations first (no API needed)
+        if (!word.matches("[a-z]+")) {
+            handleWordError(playerUUID, word, "Écris uniquement des lettres, sans espace ni chiffre !");
+            return;
+        }
+
         if (word.length() < 3) {
-            handleWordError(playerUUID, word, "Word must be at least 3 letters long!");
+            handleWordError(playerUUID, word, "Le mot doit faire au moins 3 lettres !");
             return;
         }
 
         if (!word.startsWith(currentLastLetter)) {
-            handleWordError(playerUUID, word, "Word must start with '" + currentLastLetter.toUpperCase() + "'!");
+            handleWordError(playerUUID, word, "Le mot doit commencer par '" + currentLastLetter.toUpperCase() + "' !");
             return;
         }
 
         if (usedWords.contains(word)) {
-            handleWordError(playerUUID, word, "Word already used!");
+            handleWordError(playerUUID, word, "Ce mot a déjà été utilisé !");
             return;
         }
 
-        if (!word.matches("[a-zàâäéèêëïîôöùûüÿç]+")) {
-            handleWordError(playerUUID, word, "Word must contain only letters!");
+        if (!dictionary.contains(word)) {
+            handleWordError(playerUUID, word, "Ce mot n'existe pas dans le dictionnaire !");
             return;
         }
 
-        // Check cache first
-        if (validWordsCache.containsKey(word)) {
-            if (validWordsCache.get(word)) {
-                acceptWord(playerUUID, word);
-            } else {
-                handleWordError(playerUUID, word, "Invalid word! Not in dictionary.");
-            }
-            return;
-        }
-
-        // Show "checking..." message
-        MessageUtil.sendMessage(player, "§eChecking word: " + word.toUpperCase() + "...");
-
-        // Check API asynchronously
-        checkWordWithAPI(word).thenAccept(isValid -> {
-            // This runs on the main thread
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                // Cache the result
-                validWordsCache.put(word, isValid);
-
-                if (isValid) {
-                    acceptWord(playerUUID, word);
-                } else {
-                    handleWordError(playerUUID, word, "Invalid word! Not in dictionary.");
-                }
-            });
-        }).exceptionally(throwable -> {
-            // Handle API error
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                MessageUtil.sendMessage(player, "§cAPI Error! Word accepted by default.");
-                acceptWord(playerUUID, word);
-            });
-            return null;
-        });
-    }
-
-    private CompletableFuture<Boolean> checkWordWithAPI(String word) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-//                if (checkEnglishWord(word)) {
-//                    return true;
-//                }
-
-                if (checkFrenchWord(word)) {
-                    return true;
-                }
-
-                return false;
-
-            } catch (Exception e) {
-                plugin.getLogger().warning("Dictionary API error for word '" + word + "': " + e.getMessage());
-                return true;
-            }
-        });
-    }
-
-    private boolean checkEnglishWord(String word) throws Exception {
-        String url = "https://api.dictionaryapi.dev/api/v2/entries/en/" + word;
-
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setRequestMethod("GET");
-        connection.setConnectTimeout(3000); // 3 second timeout
-        connection.setReadTimeout(3000);
-        connection.setRequestProperty("User-Agent", "MinecraftWordGame/1.0");
-
-        int responseCode = connection.getResponseCode();
-
-        if (responseCode == 200) {
-            // Word found in English dictionary
-            return true;
-        } else if (responseCode == 404) {
-            // Word not found
-            return false;
-        } else {
-            throw new Exception("API returned status: " + responseCode);
-        }
-    }
-
-    private boolean checkFrenchWord(String word) throws Exception {
-        String url = "https://www.cnrtl.fr/definition/" + word;
-
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setRequestMethod("GET");
-        connection.setConnectTimeout(3000);
-        connection.setReadTimeout(3000);
-        connection.setRequestProperty("User-Agent", "MinecraftWordGame/1.0");
-
-        int responseCode = connection.getResponseCode();
-
-        if (responseCode == 200) {
-            BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
-            String line;
-            StringBuilder response = new StringBuilder();
-
-            while ((line = reader.readLine()) != null) {
-                response.append(line);
-            }
-            reader.close();
-
-            String responseText = response.toString();
-
-            if (responseText.contains("Aucun résultat") ||
-                    responseText.contains("Page introuvable") ||
-                    responseText.contains("Cette forme est introuvable !") ||
-                    responseText.contains("Aucune entrée") ||
-                    responseText.contains("n'a pas été trouvé")) {
-                return false;
-            }
-
-            return responseText.contains("class=\"definition\"") ||
-                    responseText.contains("class=\"tlf_cdefinition\"") ||
-                    responseText.contains("class=\"zone-contenu\"");
-        }
-
-        return false;
+        acceptWord(playerUUID, word);
     }
 
     private void handleWordError(UUID playerUUID, String word, String errorMessage) {
